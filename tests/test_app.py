@@ -33,30 +33,38 @@ def test_home_and_info_show_owner(client):
     assert info["db_engine"] == "sqlite"
 
 
-def test_items_crud(client):
-    r = client.post("/api/items", json={"title": "Lab 1", "description": "docker"})
+def test_papers_crud(client):
+    r = client.post(
+        "/api/papers",
+        json={
+            "title": "Distributed Systems",
+            "abstract": "docker",
+            "conference": "CSS4003",
+            "authors": "Akim Shakirov",
+        },
+    )
     assert r.status_code == 201
-    item_id = r.json()["id"]
-    assert client.get(f"/api/items/{item_id}").json()["title"] == "Lab 1"
-    r = client.put(f"/api/items/{item_id}", json={"title": "Lab 1 v2"})
-    assert r.json()["title"] == "Lab 1 v2"
-    assert len(client.get("/api/items").json()) == 1
-    assert client.delete(f"/api/items/{item_id}").status_code == 204
-    assert client.get(f"/api/items/{item_id}").status_code == 404
+    paper_id = r.json()["id"]
+    assert client.get(f"/api/papers/{paper_id}").json()["title"] == "Distributed Systems"
+    r = client.put(f"/api/papers/{paper_id}", json={"title": "Distributed Systems v2"})
+    assert r.json()["title"] == "Distributed Systems v2"
+    assert len(client.get("/api/papers").json()) == 1
+    assert client.delete(f"/api/papers/{paper_id}").status_code == 204
+    assert client.get(f"/api/papers/{paper_id}").status_code == 404
 
 
 def test_attachment_roundtrip(client):
-    item_id = client.post("/api/items", json={"title": "with file"}).json()["id"]
-    r = client.post(f"/api/items/{item_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
+    paper_id = client.post("/api/papers", json={"title": "with file"}).json()["id"]
+    r = client.post(f"/api/papers/{paper_id}/attachment", files={"file": ("a.txt", b"hello", "text/plain")})
     assert r.json()["attachment_name"] == "a.txt"
-    assert client.get(f"/api/items/{item_id}/attachment").content == b"hello"
+    assert client.get(f"/api/papers/{paper_id}/attachment").content == b"hello"
 
 
 def test_metrics(client):
-    client.post("/api/items", json={"title": "m"})
+    client.post("/api/papers", json={"title": "m"})
     body = client.get("/metrics").text
     assert "http_requests_total" in body
-    assert "items_total 1.0" in body
+    assert "papers_total 1.0" in body
     assert "db_up 1.0" in body
 
 
@@ -65,7 +73,7 @@ def test_password_checker(client):
     assert weak["ok"] is False
     assert weak["rules"]["not_common"] is False
     assert check_password("Str0ng!Passw0rd#2026")["ok"] is True
-    assert check_password("Short1!", min_length=12)["rules"]["min_length"] is False
+    assert check_password("Short1!", min_length=16)["rules"]["min_length"] is False
 
 
 def test_secret_key_required(monkeypatch):
