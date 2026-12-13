@@ -13,9 +13,15 @@ data/
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfplan
 *.tfvars
 !*.tfvars.example
 .terraform.lock.hcl
+# Terraform and cloud CLI local credentials
+.terraformrc
+*.secret
+*.token
+secrets/
 # Kubernetes and cloud credentials
 kubeconfig*
 *.kubeconfig
