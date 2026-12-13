@@ -1,0 +1,234 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dv-akim-shakirov-0873
+  labels:
+    project: dv-akim-shakirov-0873
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-postgres-roles
+  namespace: dv-akim-shakirov-0873
+data:
+  roles.postgresql.sql: |
+    SET password_encryption = 'scram-sha-256';
+    REVOKE ALL ON DATABASE campus FROM PUBLIC;
+    GRANT CONNECT ON DATABASE campus TO admin, app_rw, app_ro;
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    GRANT USAGE, CREATE ON SCHEMA public TO admin;
+    GRANT USAGE ON SCHEMA public TO app_rw, app_ro;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rw;
+    GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
+    ALTER DEFAULT PRIVILEGES FOR ROLE app_rw IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-akim-shakirov-0873-postgres
+  namespace: dv-akim-shakirov-0873
+spec:
+  clusterIP: None
+  selector:
+    app: dv-akim-shakirov-0873-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dv-akim-shakirov-0873-postgres
+  namespace: dv-akim-shakirov-0873
+spec:
+  serviceName: dv-akim-shakirov-0873-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dv-akim-shakirov-0873-postgres
+  template:
+    metadata:
+      labels:
+        app: dv-akim-shakirov-0873-postgres
+    spec:
+      nodeSelector:
+        node-role.kubernetes.io/agent: "true"
+      containers:
+        - name: postgres
+          image: postgres:16.6
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: campus
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dv-akim-shakirov-0873-app-secrets
+                  key: ADMIN_PASSWORD
+          args: ["-c", "password_encryption=scram-sha-256"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres", "-d", "campus"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: roles
+          configMap:
+            name: dv-akim-shakirov-0873-postgres-roles
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-app-config
+  namespace: dv-akim-shakirov-0873
+data:
+  APP_NAME: Conference papers
+  APP_VERSION: "1.0.0"
+  APP_OWNER: Akim Shakirov
+  DB_URL: postgresql+psycopg://app_rw:${DB_PASSWORD}@dv-akim-shakirov-0873-postgres:5432/campus
+  STORAGE_BACKEND: s3
+  BUCKET: dv-akim-shakirov-0873-backups
+  PASSWORD_MIN_LENGTH: "16"
+  PASSWORD_REQUIRE_SYMBOL: "no"
+  LOG_FORMAT: json
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-akim-shakirov-0873-app
+  namespace: dv-akim-shakirov-0873
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dv-akim-shakirov-0873-app
+  template:
+    metadata:
+      labels:
+        app: dv-akim-shakirov-0873-app
+    spec:
+      imagePullSecrets:
+        - name: dv-akim-shakirov-0873-ecr
+      containers:
+        - name: app
+          image: 804297435531.dkr.ecr.eu-central-1.amazonaws.com/dv-akim-shakirov-0873-campus-app:30a42ca4e3ff
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: dv-akim-shakirov-0873-app-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dv-akim-shakirov-0873-app-secrets
+                  key: DB_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dv-akim-shakirov-0873-app-secrets
+                  key: SECRET_KEY
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8000}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8000}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-akim-shakirov-0873-app
+  namespace: dv-akim-shakirov-0873
+spec:
+  selector:
+    app: dv-akim-shakirov-0873-app
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dv-akim-shakirov-0873-app
+  namespace: dv-akim-shakirov-0873
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dv-akim-shakirov-0873-app
+                port: {number: 80}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: dv-akim-shakirov-0873-app
+  namespace: dv-akim-shakirov-0873
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: dv-akim-shakirov-0873-app
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: dv-akim-shakirov-0873-postgres-backup
+  namespace: dv-akim-shakirov-0873
+spec:
+  schedule: "35 4 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          imagePullSecrets:
+            - name: dv-akim-shakirov-0873-ecr
+          containers:
+            - name: backup
+              image: 804297435531.dkr.ecr.eu-central-1.amazonaws.com/dv-akim-shakirov-0873-campus-app:30a42ca4e3ff
+              command: ["/app/ops/backup.sh"]
+              args: ["--bucket", "dv-akim-shakirov-0873-backups"]
+              env:
+                - name: DB_URL
+                  value: postgresql://app_rw@dv-akim-shakirov-0873-postgres:5432/campus
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: dv-akim-shakirov-0873-app-secrets
+                      key: DB_PASSWORD
