@@ -15,6 +15,25 @@ data/
 *.tfstate.*
 *.tfvars
 !*.tfvars.example
+.terraform.lock.hcl
+# Kubernetes and cloud credentials
+kubeconfig*
+*.kubeconfig
+credentials.json
+service-account*.json
+# Local evidence and generated reports may contain environment details
+evidence/
+# Certificates and private keys
+*.crt
+*.cer
+*.p12
+*.pfx
+*.ppk
+# Local build and coverage output
+.coverage
+htmlcov/
+dist/
+build/
 # keys
 *.pem
 *.key
