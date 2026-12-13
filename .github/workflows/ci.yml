@@ -63,6 +63,7 @@ jobs:
         with:
           scan-type: config
           scan-ref: terraform
+          trivyignores: .trivyignore
           severity: HIGH,CRITICAL
           exit-code: '1'
       - name: Scan Kubernetes manifests
@@ -70,5 +71,6 @@ jobs:
         with:
           scan-type: config
           scan-ref: k8s
+          trivyignores: .trivyignore
           severity: HIGH,CRITICAL
           exit-code: '1'

@@ -130,7 +130,7 @@ resource "aws_security_group" "db" {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.vpc_cidr]
   }
   tags = { Name = "${local.name}-db-sg" }
 }
@@ -147,6 +147,14 @@ resource "aws_instance" "nat" {
   source_dest_check           = false
   vpc_security_group_ids      = [aws_security_group.web.id]
   iam_instance_profile        = local.instance_profile
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+  root_block_device {
+    encrypted = true
+  }
   user_data                   = <<-EOT
     #!/bin/bash
     set -euxo pipefail
@@ -258,6 +266,9 @@ resource "aws_instance" "k3s_server" {
   vpc_security_group_ids      = [aws_security_group.web.id, aws_security_group.nodes.id]
   iam_instance_profile        = local.instance_profile
   key_name                    = var.key_name
+  root_block_device {
+    encrypted = true
+  }
   user_data                   = templatefile("${path.module}/user_data/server.sh.tftpl", { token_secret_arn = aws_secretsmanager_secret.k3s_token.arn, aws_region = var.aws_region })
   user_data_replace_on_change = true
   metadata_options {
@@ -272,6 +283,9 @@ resource "aws_instance" "k3s_agent" {
   subnet_id                   = aws_subnet.private.id
   vpc_security_group_ids      = [aws_security_group.nodes.id]
   iam_instance_profile        = local.instance_profile
+  root_block_device {
+    encrypted = true
+  }
   user_data                   = templatefile("${path.module}/user_data/agent.sh.tftpl", { server_private_ip = aws_instance.k3s_server.private_ip, token_secret_arn = aws_secretsmanager_secret.k3s_token.arn, aws_region = var.aws_region })
   user_data_replace_on_change = true
   metadata_options {
