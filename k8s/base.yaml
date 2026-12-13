@@ -55,6 +55,14 @@ spec:
     spec:
       nodeSelector:
         node-role.kubernetes.io/agent: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: postgres:16.6
@@ -71,9 +79,18 @@ spec:
                   name: dv-akim-shakirov-0873-app-secrets
                   key: ADMIN_PASSWORD
           args: ["-c", "password_encryption=scram-sha-256"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            - name: tmp
+              mountPath: /tmp
+            - name: run
+              mountPath: /var/run/postgresql
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres", "-d", "campus"]
@@ -83,6 +100,10 @@ spec:
         - name: roles
           configMap:
             name: dv-akim-shakirov-0873-postgres-roles
+        - name: tmp
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -124,6 +145,10 @@ spec:
       labels:
         app: dv-akim-shakirov-0873-app
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: dv-akim-shakirov-0873-ecr
       containers:
@@ -152,10 +177,19 @@ spec:
             httpGet: {path: /healthz, port: 8000}
           readinessProbe:
             httpGet: {path: /readyz, port: 8000}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 10001
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -217,6 +251,10 @@ spec:
       template:
         spec:
           restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
           imagePullSecrets:
             - name: dv-akim-shakirov-0873-ecr
           containers:
@@ -232,3 +270,16 @@ spec:
                     secretKeyRef:
                       name: dv-akim-shakirov-0873-app-secrets
                       key: DB_PASSWORD
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 10001
+                capabilities:
+                  drop: [ALL]
+          volumes:
+            - name: tmp
+              emptyDir: {}
