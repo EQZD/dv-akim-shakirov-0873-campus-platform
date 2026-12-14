@@ -5,3 +5,4 @@ output "ecr_repository_url" { value = aws_ecr_repository.app.repository_url }
 output "backup_bucket" { value = aws_s3_bucket.backups.bucket }
 output "cloudwatch_log_group" { value = aws_cloudwatch_log_group.k3s.name }
 output "database_secret_arn" { value = aws_secretsmanager_secret.db.arn }
+output "grafana_url" { value = "http://${aws_instance.k3s_server.public_ip}/grafana/" }

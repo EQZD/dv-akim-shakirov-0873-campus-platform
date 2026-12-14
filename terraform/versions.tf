@@ -17,6 +17,7 @@ terraform {
 }
 
 provider "aws" {
-  region = var.aws_region
+  region  = var.aws_region
+  profile = var.aws_cli_profile
   default_tags { tags = { Project = var.resource_prefix, ManagedBy = "terraform" } }
 }

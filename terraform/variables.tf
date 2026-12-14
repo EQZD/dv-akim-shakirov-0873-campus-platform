@@ -28,7 +28,7 @@ variable "nat_instance_type" {
 }
 variable "use_learner_lab" {
   type    = bool
-  default = true
+  default = false
 }
 variable "admin_cidr" {
   type        = string
@@ -38,4 +38,9 @@ variable "admin_cidr" {
 variable "key_name" {
   type    = string
   default = null
+}
+variable "aws_cli_profile" {
+  type        = string
+  default     = "css4003"
+  description = "AWS CLI profile used by the Terraform monitoring provisioner to run Kubernetes apply/delete through SSM."
 }

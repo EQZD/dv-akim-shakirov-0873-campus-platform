@@ -1,0 +1,317 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-prometheus-config
+  namespace: dv-akim-shakirov-0873
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+    rule_files: ["/etc/prometheus/rules/*.yaml"]
+    scrape_configs:
+      - job_name: conference-papers
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["dv-akim-shakirov-0873-app:80"]
+      - job_name: postgres-exporter
+        static_configs:
+          - targets: ["dv-akim-shakirov-0873-postgres-exporter:9187"]
+  alerts.yaml: |
+    groups:
+      - name: dv-akim-shakirov-0873
+        rules:
+          - alert: ConferencePapersHigh5xxRate
+            expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1) > 0.01
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "5xx rate is above 1%"}
+          - alert: ConferencePapersHighP95Latency
+            expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 0.3
+            for: 5m
+            labels: {severity: warning}
+            annotations: {summary: "p95 latency is above 300ms"}
+          - alert: PostgreSQLDown
+            expr: pg_up == 0
+            for: 2m
+            labels: {severity: critical}
+            annotations: {summary: "PostgreSQL exporter cannot reach database"}
+          - alert: ConferencePapersPodCrashLooping
+            expr: increase(kube_pod_container_status_restarts_total{namespace="dv-akim-shakirov-0873"}[15m]) > 3
+            for: 5m
+            labels: {severity: critical}
+            annotations: {summary: "Application pod is restarting repeatedly"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-akim-shakirov-0873-prometheus
+  namespace: dv-akim-shakirov-0873
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dv-akim-shakirov-0873-prometheus}}
+  template:
+    metadata: {labels: {app: dv-akim-shakirov-0873-prometheus}}
+    spec:
+      serviceAccountName: dv-akim-shakirov-0873-prometheus
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+          ports: [{containerPort: 9090}]
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+            - {name: rules, mountPath: /etc/prometheus/rules}
+      volumes:
+        - name: config
+          configMap: {name: dv-akim-shakirov-0873-prometheus-config, items: [{key: prometheus.yml, path: prometheus.yml}]}
+        - name: rules
+          configMap: {name: dv-akim-shakirov-0873-prometheus-config, items: [{key: alerts.yaml, path: alerts.yaml}]}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dv-akim-shakirov-0873-prometheus
+  namespace: dv-akim-shakirov-0873
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-akim-shakirov-0873-prometheus
+  namespace: dv-akim-shakirov-0873
+spec:
+  selector: {app: dv-akim-shakirov-0873-prometheus}
+  ports: [{port: 9090, targetPort: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-akim-shakirov-0873-postgres-exporter
+  namespace: dv-akim-shakirov-0873
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: dv-akim-shakirov-0873-postgres-exporter}}
+  template:
+    metadata: {labels: {app: dv-akim-shakirov-0873-postgres-exporter}}
+    spec:
+      containers:
+        - name: postgres-exporter
+          image: prometheuscommunity/postgres-exporter:v0.17.1
+          env:
+            - name: DATA_SOURCE_NAME
+              value: postgresql://app_ro@dv-akim-shakirov-0873-postgres:5432/campus?sslmode=disable
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: dv-akim-shakirov-0873-app-secrets, key: DB_PASSWORD}
+          ports: [{containerPort: 9187}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-akim-shakirov-0873-postgres-exporter
+  namespace: dv-akim-shakirov-0873
+spec:
+  selector: {app: dv-akim-shakirov-0873-postgres-exporter}
+  ports: [{port: 9187, targetPort: 9187}]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dv-akim-shakirov-0873-cloud-logging-fluentbit
+  namespace: dv-akim-shakirov-0873
+spec:
+  selector: {matchLabels: {app: dv-akim-shakirov-0873-cloud-logging-fluentbit}}
+  template:
+    metadata: {labels: {app: dv-akim-shakirov-0873-cloud-logging-fluentbit}}
+    spec:
+      serviceAccountName: dv-akim-shakirov-0873-fluentbit
+      containers:
+        - name: fluent-bit
+          image: amazon/aws-for-fluent-bit:2.34.0
+          securityContext: {runAsUser: 0}
+          volumeMounts:
+            - {name: config, mountPath: /fluent-bit/etc}
+            - {name: varlog, mountPath: /var/log}
+            - {name: containers, mountPath: /var/lib/docker/containers, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: dv-akim-shakirov-0873-fluentbit-config}
+        - name: varlog
+          hostPath: {path: /var/log}
+        - name: containers
+          hostPath: {path: /var/lib/docker/containers}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dv-akim-shakirov-0873-fluentbit
+  namespace: dv-akim-shakirov-0873
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-fluentbit-config
+  namespace: dv-akim-shakirov-0873
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush 5
+        Parsers_File parsers.conf
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*.log
+        Parser cri
+        Tag kube.*
+        Mem_Buf_Limit 10MB
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log On
+        Keep_Log Off
+        K8S-Logging.Parser On
+    [OUTPUT]
+        Name cloudwatch_logs
+        Match kube.*
+        region eu-central-1
+        log_group_name /aws/k3s/dv-akim-shakirov-0873
+        log_stream_prefix fluentbit-
+        auto_create_group false
+        log_key log
+  parsers.conf: |
+    [PARSER]
+        Name cri
+        Format regex
+        Regex ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<log>.*)$
+        Time_Key time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L%z
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dv-akim-shakirov-0873-grafana
+  namespace: dv-akim-shakirov-0873
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: dv-akim-shakirov-0873-grafana}
+  template:
+    metadata:
+      labels: {app: dv-akim-shakirov-0873-grafana}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.5.2
+          ports: [{containerPort: 3000}]
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dv-akim-shakirov-0873-app-secrets
+                  key: ADMIN_PASSWORD
+            - name: GF_SERVER_ROOT_URL
+              value: "%(protocol)s://%(domain)s/grafana/"
+            - name: GF_SERVER_SERVE_FROM_SUB_PATH
+              value: "true"
+          volumeMounts:
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
+              subPath: datasources.yaml
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              subPath: dashboards.yaml
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+      volumes:
+        - name: provisioning
+          configMap:
+            name: dv-akim-shakirov-0873-grafana-provisioning
+        - name: dashboards
+          configMap:
+            name: dv-akim-shakirov-0873-grafana-dashboard
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dv-akim-shakirov-0873-grafana
+  namespace: dv-akim-shakirov-0873
+spec:
+  selector: {app: dv-akim-shakirov-0873-grafana}
+  ports: [{port: 3000, targetPort: 3000}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-grafana-provisioning
+  namespace: dv-akim-shakirov-0873
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://dv-akim-shakirov-0873-prometheus:9090
+        isDefault: true
+        editable: false
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: Conference Papers
+        orgId: 1
+        folder: Conference Papers
+        type: file
+        disableDeletion: true
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dv-akim-shakirov-0873-grafana-dashboard
+  namespace: dv-akim-shakirov-0873
+data:
+  conference-papers.json: |
+    {
+      "annotations": {"list": []},
+      "editable": true,
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 0,
+      "panels": [
+        {"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"unit":"reqps"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":0,"y":0},"id":1,"targets":[{"expr":"sum(rate(http_requests_total[5m]))","legendFormat":"requests/sec","refId":"A"}],"title":"Request rate","type":"timeseries"},
+        {"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"unit":"s"},"overrides":[]},"gridPos":{"h":8,"w":12,"x":12,"y":0},"id":2,"targets":[{"expr":"histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))","legendFormat":"p95","refId":"A"}],"title":"Request latency p95","type":"timeseries"},
+        {"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"unit":"short"},"overrides":[]},"gridPos":{"h":5,"w":6,"x":0,"y":8},"id":3,"targets":[{"expr":"papers_total","refId":"A"}],"title":"Papers stored","type":"stat"},
+        {"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"min":0,"max":1,"thresholds":{"mode":"absolute","steps":[{"color":"red","value":0},{"color":"green","value":1}]}},"overrides":[]},"gridPos":{"h":5,"w":6,"x":6,"y":8},"id":4,"targets":[{"expr":"db_up","refId":"A"}],"title":"Application database","type":"stat"},
+        {"datasource":{"type":"prometheus","uid":"prometheus"},"fieldConfig":{"defaults":{"min":0,"max":1,"thresholds":{"mode":"absolute","steps":[{"color":"red","value":0},{"color":"green","value":1}]}},"overrides":[]},"gridPos":{"h":5,"w":6,"x":12,"y":8},"id":5,"targets":[{"expr":"pg_up","refId":"A"}],"title":"PostgreSQL exporter","type":"stat"}
+      ],
+      "refresh": "15s",
+      "schemaVersion": 39,
+      "tags": ["conference-papers", "devops"],
+      "templating": {"list": []},
+      "time": {"from": "now-1h", "to": "now"},
+      "timepicker": {},
+      "timezone": "browser",
+      "title": "Conference Papers Platform",
+      "uid": "conference-papers-platform",
+      "version": 1
+    }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dv-akim-shakirov-0873-grafana
+  namespace: dv-akim-shakirov-0873
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /grafana
+            pathType: Prefix
+            backend:
+              service:
+                name: dv-akim-shakirov-0873-grafana
+                port: {number: 3000}

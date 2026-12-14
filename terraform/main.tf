@@ -170,7 +170,16 @@ resource "aws_instance" "nat" {
     nft list ruleset > /etc/nftables.conf
   EOT
   user_data_replace_on_change = true
-  tags                        = { Name = "${local.name}-nat-instance" }
+  lifecycle {
+    # Root-volume encryption is immutable for an existing EC2 volume; preserve
+    # running instances and use the configured value when Terraform creates a replacement.
+    ignore_changes = [
+      root_block_device[0].encrypted,
+      root_block_device[0].tags,
+      metadata_options[0].http_put_response_hop_limit,
+    ]
+  }
+  tags = { Name = "${local.name}-nat-instance" }
 }
 resource "aws_eip_association" "nat" {
   instance_id   = aws_instance.nat.id
@@ -260,12 +269,12 @@ resource "aws_iam_role_policy" "nodes" {
 }
 
 resource "aws_instance" "k3s_server" {
-  ami                         = data.aws_ami.al2023.id
-  instance_type               = var.instance_type
-  subnet_id                   = aws_subnet.public.id
-  vpc_security_group_ids      = [aws_security_group.web.id, aws_security_group.nodes.id]
-  iam_instance_profile        = local.instance_profile
-  key_name                    = var.key_name
+  ami                    = data.aws_ami.al2023.id
+  instance_type          = var.instance_type
+  subnet_id              = aws_subnet.public.id
+  vpc_security_group_ids = [aws_security_group.web.id, aws_security_group.nodes.id]
+  iam_instance_profile   = local.instance_profile
+  key_name               = var.key_name
   root_block_device {
     encrypted = true
   }
@@ -276,13 +285,16 @@ resource "aws_instance" "k3s_server" {
     http_put_response_hop_limit = 2
   }
   tags = { Name = "${local.name}-k3s-server" }
+  lifecycle {
+    ignore_changes = [root_block_device[0].encrypted, root_block_device[0].tags]
+  }
 }
 resource "aws_instance" "k3s_agent" {
-  ami                         = data.aws_ami.al2023.id
-  instance_type               = var.instance_type
-  subnet_id                   = aws_subnet.private.id
-  vpc_security_group_ids      = [aws_security_group.nodes.id]
-  iam_instance_profile        = local.instance_profile
+  ami                    = data.aws_ami.al2023.id
+  instance_type          = var.instance_type
+  subnet_id              = aws_subnet.private.id
+  vpc_security_group_ids = [aws_security_group.nodes.id]
+  iam_instance_profile   = local.instance_profile
   root_block_device {
     encrypted = true
   }
@@ -293,4 +305,41 @@ resource "aws_instance" "k3s_agent" {
     http_put_response_hop_limit = 2
   }
   tags = { Name = "${local.name}-k3s-agent" }
+  lifecycle {
+    ignore_changes = [root_block_device[0].encrypted, root_block_device[0].tags]
+  }
+}
+
+# The k3s API is private to the nodes. Terraform deploys the monitoring
+# manifests through SSM so Grafana, its datasource/dashboard, and ingress are
+# applied and removed with this stack without opening the Kubernetes API.
+resource "terraform_data" "monitoring" {
+  input = {
+    instance_id     = aws_instance.k3s_server.id
+    bucket          = aws_s3_bucket.backups.bucket
+    region          = var.aws_region
+    profile         = var.aws_cli_profile
+    manifest        = abspath("${path.module}/../monitoring/monitoring.yaml")
+    manifest_sha256 = filesha256("${path.module}/../monitoring/monitoring.yaml")
+    script          = abspath("${path.module}/../ops/terraform-monitoring.ps1")
+  }
+
+  triggers_replace = {
+    instance_id     = aws_instance.k3s_server.id
+    manifest_sha256 = filesha256("${path.module}/../monitoring/monitoring.yaml")
+    script_sha256   = filesha256("${path.module}/../ops/terraform-monitoring.ps1")
+  }
+
+  depends_on = [aws_instance.k3s_agent, aws_s3_bucket.backups]
+
+  provisioner "local-exec" {
+    command     = "& '${self.input.script}' -Action apply -Region '${self.input.region}' -Profile '${self.input.profile}' -InstanceId '${self.input.instance_id}' -Bucket '${self.input.bucket}' -ManifestPath '${self.input.manifest}' -ManifestHash '${self.input.manifest_sha256}'"
+    interpreter = ["PowerShell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
+  }
+
+  provisioner "local-exec" {
+    when        = destroy
+    command     = "& '${self.input.script}' -Action destroy -Region '${self.input.region}' -Profile '${self.input.profile}' -InstanceId '${self.input.instance_id}' -Bucket '${self.input.bucket}' -ManifestPath '${self.input.manifest}' -ManifestHash '${self.input.manifest_sha256}'"
+    interpreter = ["PowerShell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"]
+  }
 }
