@@ -1,0 +1,6 @@
+#!/bin/bash
+set -euxo pipefail
+dnf install -y aws-cli amazon-ssm-agent
+systemctl enable --now amazon-ssm-agent
+for i in $(seq 1 60); do TOKEN=$(aws secretsmanager get-secret-value --secret-id '${token_secret_arn}' --query SecretString --output text --region '${aws_region}' 2>/dev/null || true); [ -n "$TOKEN" ] && break; sleep 10; done
+curl -sfL https://get.k3s.io | K3S_URL="https://${server_private_ip}:6443" K3S_TOKEN="$TOKEN" sh -

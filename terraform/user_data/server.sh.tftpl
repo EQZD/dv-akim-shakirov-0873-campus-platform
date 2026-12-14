@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euxo pipefail
+dnf install -y aws-cli amazon-ssm-agent
+systemctl enable --now amazon-ssm-agent
+curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="server --write-kubeconfig-mode=644" sh -
+TOKEN=$(cat /var/lib/rancher/k3s/server/node-token)
+aws secretsmanager put-secret-value --secret-id '${token_secret_arn}' --secret-string "$TOKEN" --region '${aws_region}'

@@ -1,0 +1,15 @@
+# Intentional egress for k3s nodes and the NAT instance: image pulls, OS updates,
+# AWS APIs and outbound flows from the private subnet. Inbound SG rules remain restricted.
+AWS-0104
+
+# S3 uses SSE-S3 (AES256) at rest. A customer-managed KMS key is not required by
+# this project variant and would add key policy/permissions and recurring cost.
+AWS-0132
+
+# The public subnet hosts the k3s ingress server and NAT instance. The DB and
+# agent node are in the private subnet; ingress is limited by security groups.
+AWS-0164
+
+# These ConfigMap keys define password policy settings (length and symbol
+# requirement); they contain no credentials or password values.
+KSV-0109
