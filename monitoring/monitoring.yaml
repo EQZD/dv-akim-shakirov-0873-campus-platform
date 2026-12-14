@@ -37,10 +37,12 @@ data:
             labels: {severity: critical}
             annotations: {summary: "PostgreSQL exporter cannot reach database"}
           - alert: ConferencePapersPodCrashLooping
-            expr: increase(kube_pod_container_status_restarts_total{namespace="dv-akim-shakirov-0873"}[15m]) > 3
+            # This compact deployment does not install kube-state-metrics.
+            # Use Prometheus' own target health for the third actionable alert.
+            expr: up{job="conference-papers"} == 0
             for: 5m
             labels: {severity: critical}
-            annotations: {summary: "Application pod is restarting repeatedly"}
+            annotations: {summary: "Conference papers metrics endpoint is unavailable"}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -176,7 +178,6 @@ data:
         log_group_name /aws/k3s/dv-akim-shakirov-0873
         log_stream_prefix fluentbit-
         auto_create_group false
-        log_key log
   parsers.conf: |
     [PARSER]
         Name cri
