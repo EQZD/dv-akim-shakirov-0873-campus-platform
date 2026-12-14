@@ -1,0 +1,22 @@
+name: cd
+on:
+  push: {branches: [main]}
+permissions: {contents: read, id-token: write}
+jobs:
+  build-push-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+      - id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.login-ecr.outputs.registry }}/dv-akim-shakirov-0873-campus-app:${{ github.sha }}
+      - name: Deploy through SSM
+        run: aws ssm send-command --instance-ids "${{ secrets.K3S_SERVER_INSTANCE_ID }}" --document-name AWS-RunShellScript --parameters commands="kubectl -n dv-akim-shakirov-0873 set image deployment/dv-akim-shakirov-0873-app app=${{ steps.login-ecr.outputs.registry }}/dv-akim-shakirov-0873-campus-app:${{ github.sha }}"

@@ -130,3 +130,18 @@ course and variant:
 
 Keep the app code mostly as it is: you're graded on how you build, ship, secure
 and run it, not on new features.
+
+## Production deployment
+
+Terraform provisions the AWS network and two-node k3s foundation in `terraform/`.
+Kubernetes resources are in `k8s/base.yaml`; monitoring is in `monitoring/`.
+Builds use immutable Git SHA image tags, and releases use semver tags—there is no
+`latest` deployment. Roll back with:
+
+```bash
+kubectl -n dv-akim-shakirov-0873 rollout undo deployment/dv-akim-shakirov-0873-app
+```
+
+Architecture: public k3s server → Traefik → two app pods; private k3s agent hosts
+PostgreSQL and backups; Fluent Bit ships JSON logs to CloudWatch. Troubleshoot
+with `kubectl get pods`, `kubectl describe pod`, `kubectl logs`, and `/readyz`.
