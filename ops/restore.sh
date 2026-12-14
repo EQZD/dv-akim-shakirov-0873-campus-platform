@@ -14,4 +14,4 @@ done
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 aws s3 cp "$file" "$tmp"
-gunzip -c "$tmp" | psql "${DB_URL:?DB_URL is required}"
+gunzip -c "$tmp" | psql --no-password --set ON_ERROR_STOP=1 "${DB_URL:?DB_URL is required}"
