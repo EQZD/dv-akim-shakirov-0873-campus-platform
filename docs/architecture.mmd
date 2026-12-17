@@ -1,0 +1,50 @@
+﻿flowchart LR
+    users[Users] -->|HTTPS :443| ingress
+
+    subgraph aws[AWS · eu-central-1]
+        subgraph vpc[VPC 10.76.0.0/16]
+            subgraph pub[Public subnet · 10.76.1.0/24]
+                server[EC2 · k3s server<br/>Traefik ingress]
+                nat[EC2 · NAT instance]
+            end
+            subgraph priv[Private subnet · 10.76.2.0/24]
+                agent[EC2 · k3s agent]
+                db[(PostgreSQL 16<br/>StatefulSet + 10 GiB PVC)]
+            end
+            server -. cluster management .-> agent
+            agent --> db
+            nat -. outbound access .-> agent
+        end
+
+        ecr[(Amazon ECR)]
+        s3[(Amazon S3<br/>attachments + backups<br/>30-day lifecycle)]
+        secrets[AWS Secrets Manager]
+        cw[CloudWatch Logs<br/>30-day retention]
+    end
+
+    subgraph cluster[Kubernetes · k3s]
+        ingress[Traefik Ingress] --> svc[Application Service]
+        svc --> app[Conference Papers API<br/>Deployment · 2+ pods · HPA]
+        app -->|SQL| db
+        app -->|attachments| s3
+        app -->|/metrics| prom[Prometheus]
+        prom --> graf[Grafana]
+        cron[Backup CronJob<br/>04:35 UTC] -->|pg_dump| db
+        cron -->|compressed dump| s3
+        app -. JSON logs .-> fb[Fluent Bit DaemonSet]
+        fb --> cw
+        secrets -. secret delivery via SSM .-> ksecret[Kubernetes Secret]
+        ksecret -. environment variables .-> app
+        ksecret -. admin password .-> db
+    end
+
+    subgraph delivery[Build and provisioning]
+        dev[Developer] --> gh[GitHub Actions<br/>CI · checks · image build]
+        gh -->|image tagged by commit SHA| ecr
+        ecr -->|pull image| app
+        gh -. deployment workflow<br/>not yet demonstrated .-> cluster
+        tf[Terraform] -->|provisions| aws
+    end
+
+    classDef pending stroke-dasharray: 5 5;
+    class dev,gh,tf pending;

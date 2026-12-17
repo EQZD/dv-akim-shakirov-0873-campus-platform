@@ -8,7 +8,11 @@ automatically.
 ## Before changing a running database
 
 1. Confirm the latest scheduled backup succeeded and restore it into a separate
-   empty database. Keep the restore output as evidence.
+   empty database with `ops/restore.sh`. Set `RESTORE_DB_URL` to that test
+   database and pass both the S3 object URI and the expected database name. The
+   script refuses the `campus` database, verifies the URL's database name, and
+   stops if the `public` schema is not empty. Keep the restore output as
+   evidence.
 2. Inspect current role membership and object ownership. Do not transfer
    ownership until every object owned by `app_rw` has been reviewed.
 3. Run the migration in a maintenance window, connected as a database
