@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import ConfigError, load_settings
+from app.db import Database
 from app.main import create_app
 from app.security import check_password
 
@@ -102,3 +103,10 @@ def test_db_auto_create_can_be_disabled(monkeypatch):
     monkeypatch.setenv("DB_AUTO_CREATE", "no")
     settings = load_settings()
     assert settings.db_auto_create is False
+
+    def fail_if_schema_created(_self):
+        raise AssertionError("schema creation must be disabled")
+
+    monkeypatch.setattr(Database, "create_schema", fail_if_schema_created)
+    with TestClient(create_app(settings)):
+        pass

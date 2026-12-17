@@ -18,13 +18,9 @@ data:
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
     GRANT USAGE, CREATE ON SCHEMA public TO admin;
     GRANT USAGE ON SCHEMA public TO app_rw, app_ro;
-    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
-    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rw;
-    GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
-    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_rw;
-    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_rw;
-    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
-    -- Schema changes are applied separately by an admin-controlled migration.
+    -- This ConfigMap is reference documentation; PostgreSQL does not execute
+    -- scripts mounted as ConfigMaps automatically. Provision roles/grants with
+    -- app/sql/postgres_roles.sql and a controlled migration job.
 ---
 apiVersion: v1
 kind: Service
