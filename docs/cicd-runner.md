@@ -1,44 +1,35 @@
-# CI/CD runner setup
+# CI/CD authentication and setup
 
-`.github/workflows/deploy-release.yml` uses a self-hosted runner because AWS
-Learner Lab does not allow this project to create the IAM role required for
-GitHub OIDC. The runner uses the EC2 instance profile; AWS credentials are not
-stored in GitHub secrets.
+`.github/workflows/deploy-release.yml` builds on GitHub-hosted runners and uses
+temporary AWS Learner Lab credentials. Learner Lab does not allow this project
+to create the IAM role required for GitHub OIDC, so these credentials must be
+refreshed after each lab login. Do not commit them, paste them into a PR, or
+print them in an Actions log.
 
-## Runner requirements
+## Repository configuration
 
-Register a repository runner on the k3s server with the labels `linux`, `aws`,
-and `k3s-server`. Run it as a dedicated non-root user and install/configure:
+Set these repository Actions secrets from the active Learner Lab session:
 
-- GitHub Actions runner service, restricted to this repository;
-- AWS CLI with instance-profile credentials that can push to this project's
-  ECR repository;
-- Docker Engine with the Buildx plugin;
-- `kubectl` configured for the local k3s cluster, with permission to update the
-  project Deployment and read its rollout status.
+- `AWS_ACCESS_KEY_ID`
+- `AWS_SECRET_ACCESS_KEY`
+- `AWS_SESSION_TOKEN`
 
-Do not allow pull-request workflows to run on this runner. The workflow in
-this repository only schedules it for pushes to protected `main` and version
-tags. Treat write access to `main` and tag creation as production deployment
-access.
+Set the repository Actions variable `K3S_SERVER_INSTANCE_ID` to the current
+k3s server EC2 instance ID. Update it after a Terraform destroy/apply.
 
-## GitHub environment
-
-Create a GitHub Environment named `production` and configure at least one
-required reviewer. A `vMAJOR.MINOR.PATCH` tag waits for approval before the
-build/deploy job starts. The subsequent GitHub Release is created only after
-the deployment succeeds. Main-branch pushes deploy automatically to the same
-cluster through the `development` environment.
+Before the first semver release, create a GitHub Environment named `production`
+and configure a required reviewer. The `development` environment deploys main
+without approval; a `vMAJOR.MINOR.PATCH` tag waits for `production` approval.
 
 ## Workflow behavior
 
-Each run builds and pushes an image tagged with the full commit SHA. Version
-tag runs also push the matching semver tag; the Kubernetes Deployment always
-uses the immutable commit SHA. If rollout does not complete within three
-minutes, the workflow runs `kubectl rollout undo`, waits for the previous
-revision, and fails the run so the failed release is visible.
+Main pushes and manual runs build and push an image tagged with the full commit
+SHA, then use SSM Run Command to deploy it. A tag run also pushes the semver
+image tag, waits for approval, deploys the immutable SHA image, and creates a
+GitHub Release only after the deployment succeeds. If rollout fails, the SSM
+command rolls back to the previous Deployment revision and the workflow fails.
 
-The workflow file is not evidence of a working deployment by itself. Capture a
-successful main-branch run, an approved tag run, the ECR tags, and app
-readiness. Learner Lab instance-profile credentials expire with the lab
-session, so restore the lab session before expecting a deployment to succeed.
+The Learner Lab session can expire before a run starts or during a build. If
+AWS authentication fails, refresh the lab session, update all three GitHub
+secrets, and rerun the failed workflow. Do not claim CD complete until a main
+deploy and an approved tag deploy both succeed and their evidence is saved.

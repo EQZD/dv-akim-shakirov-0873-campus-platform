@@ -62,7 +62,7 @@ Evidence: S3 listing on 14 December 2026 showed four backup objects, including `
 **Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. `CHANGELOG.md` now contains the proposed v1.1.0 notes. Two more semantic-version releases are required; v1.1.0 must wait until a successful tag workflow is possible.
 **Conventional commits:** project commits use conventional prefixes.  
 **gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#14. A separate final full-history scan and evidence capture are still needed.
-**Pending follow-up:** the `deploy-and-release` main run is [queued](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50155640437) because the repository has no self-hosted runner registered. Configure the runner and protected `production` Environment, then complete a successful deployment before publishing v1.1.0.
+**Pending follow-up:** the initial `deploy-and-release` main run is [queued](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50155640437) because the self-hosted runner was not registered. PR #16 replaces it with a GitHub-hosted runner and short-lived Learner Lab credentials. Update the credentials and configure protected `production` approval, then complete a successful deployment before publishing v1.1.0.
 
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported вЂњNo leaks detectedвЂќ. Branch protection screenshot shows the `main` rule requires pull requests, one approval, and status checks. The screenshots below are embedded in this report.
 
@@ -163,7 +163,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#14 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`, using a self-hosted runner and EC2 instance role because Learner Lab cannot create the GitHub OIDC role. The workflow on `main` is queued because no runner is registered. The `production` Environment is not configured. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
+PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#15 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`. Its self-hosted runner approach was incompatible with the server's available resources; PR #16 changes to a GitHub-hosted runner with temporary Learner Lab credentials and SSM deployment. The secrets and production approval still need setup. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
 
 ## 13. Infrastructure as code
 
