@@ -1,21 +1,23 @@
 # CI/CD authentication and setup
 
 `.github/workflows/deploy-release.yml` builds on GitHub-hosted runners and uses
-temporary AWS Learner Lab credentials. Learner Lab does not allow this project
-to create the IAM role required for GitHub OIDC, so these credentials must be
-refreshed after each lab login. Do not commit them, paste them into a PR, or
-print them in an Actions log.
+short-lived AWS credentials issued through GitHub OIDC. No AWS access keys are
+stored in GitHub.
 
 ## Repository configuration
 
-Set these repository Actions secrets from the active Learner Lab session:
+Apply the Terraform stack in the ordinary AWS account. It creates a GitHub
+OIDC deployment role scoped to this repository's `development` and protected
+`production` environments. Copy these outputs into GitHub Actions variables:
 
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
-- `AWS_SESSION_TOKEN`
+- `github_deploy_role_arn` as the repository variable `AWS_DEPLOY_ROLE_ARN`
+- `k3s_server_instance_id` as the repository variable
+  `K3S_SERVER_INSTANCE_ID`
 
-Set the repository Actions variable `K3S_SERVER_INSTANCE_ID` to the current
-k3s server EC2 instance ID. Update it after a Terraform destroy/apply.
+Update the server ID after a Terraform destroy/apply. The role trust allows
+GitHub Actions tokens only from the configured repository's two deployment
+environments. Its permissions cover this stack's ECR image upload and SSM
+commands to the server created by this stack.
 
 Before the first semver release, create a GitHub Environment named `production`
 and configure a required reviewer. The `development` environment deploys main
@@ -29,7 +31,7 @@ image tag, waits for approval, deploys the immutable SHA image, and creates a
 GitHub Release only after the deployment succeeds. If rollout fails, the SSM
 command rolls back to the previous Deployment revision and the workflow fails.
 
-The Learner Lab session can expire before a run starts or during a build. If
-AWS authentication fails, refresh the lab session, update all three GitHub
-secrets, and rerun the failed workflow. Do not claim CD complete until a main
-deploy and an approved tag deploy both succeed and their evidence is saved.
+The workflow checks that ECR exists and the configured server is online in SSM
+before building. If either resource is missing, restore the stack with Terraform
+and update the variables. Do not claim CD complete until a deploy and an
+approved tag deploy both succeed and their evidence is saved.

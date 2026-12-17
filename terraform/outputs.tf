@@ -6,3 +6,5 @@ output "backup_bucket" { value = aws_s3_bucket.backups.bucket }
 output "cloudwatch_log_group" { value = aws_cloudwatch_log_group.k3s.name }
 output "database_secret_arn" { value = aws_secretsmanager_secret.db.arn }
 output "grafana_url" { value = "http://${aws_instance.k3s_server.public_ip}/grafana/" }
+output "github_deploy_role_arn" { value = aws_iam_role.github_deploy.arn }
+output "k3s_server_instance_id" { value = aws_instance.k3s_server.id }

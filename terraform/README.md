@@ -6,13 +6,13 @@ The monitoring provisioner needs the AWS CLI, the `css4003` profile (override wi
 
 The database is intentionally not provisioned by Terraform: PostgreSQL is self-hosted in Kubernetes (Phase 3). No secret values are stored in this repository or Terraform. Populate Secrets Manager outside Terraform before production use.
 
-`use_learner_lab=true` uses the pre-existing `LabInstanceProfile`; `false` creates a scoped node role/profile. Session Manager is preferred; SSH is disabled unless `admin_cidr` is explicitly set.
+The default `use_existing_instance_profile=false` creates a scoped node role/profile for an ordinary AWS account. Session Manager is preferred; SSH is disabled unless `admin_cidr` is explicitly set. Terraform also creates the GitHub OIDC deployment role; configure its ARN and the server instance ID as GitHub Actions variables after apply.
 
 ```powershell
 terraform init
 terraform fmt -recursive
 terraform validate
-terraform plan -var='use_learner_lab=true'
+terraform plan -var='use_existing_instance_profile=false'
 ```
 
 Do not run `terraform apply` without reviewing the plan and explicit approval. NAT instances and EC2 incur charges; destroy the stack after demonstrations.

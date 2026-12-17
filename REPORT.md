@@ -3,7 +3,7 @@
 **Student:** Akim Shakirov  
 **Repository:** [EQZD/dv-akim-shakirov-0873-campus-platform](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform)  
 **Final commit:** pending final submission tag; record the exact SHA when the platform is frozen.
-**Cloud track:** AWS Learner Lab  
+**Cloud track:** AWS account  
 **Demo video:** not recorded yet  
 **Live URL:** previously available; verify before presentation.
 
@@ -62,7 +62,7 @@ Evidence: S3 listing on 14 December 2026 showed four backup objects, including `
 **Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. `CHANGELOG.md` now contains the proposed v1.1.0 notes. Two more semantic-version releases are required; v1.1.0 must wait until a successful tag workflow is possible.
 **Conventional commits:** project commits use conventional prefixes.  
 **gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#16. A separate final full-history scan and evidence capture are still needed.
-**Pending follow-up:** PR #16 replaces the self-hosted runner with a GitHub-hosted runner and short-lived Learner Lab credentials. The repository variable and production approval environment are configured; the temporary AWS secrets must be refreshed after each lab login. Complete a successful deployment before publishing v1.1.0.
+**Pending follow-up:** PR #16 switches deployment to a GitHub-hosted runner and short-lived AWS credentials through OIDC. The workflow and Terraform now define the OIDC role and required variables. The AWS stack must be applied and a successful deployment verified before publishing v1.1.0. Complete a successful deployment before publishing v1.1.0.
 
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported вЂњNo leaks detectedвЂќ. Branch protection screenshot shows the `main` rule requires pull requests, one approval, and status checks. The screenshots below are embedded in this report.
 
@@ -163,7 +163,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#16 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`; its self-hosted runner approach was incompatible with the server's limited resources. PR #16 changes to a GitHub-hosted runner with temporary Learner Lab credentials and SSM deployment. The production Environment approval and instance ID variable are configured, and short-lived secrets are staged. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
+PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#16 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`; its self-hosted runner approach was incompatible with the server's limited resources. PR #16 changes to a GitHub-hosted runner with OIDC authentication and SSM deployment. The AWS deployment role and infrastructure outputs are defined in Terraform. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
 
 ## 13. Infrastructure as code
 
