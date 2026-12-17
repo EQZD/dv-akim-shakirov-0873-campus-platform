@@ -1,17 +1,10 @@
-# Conference papers platform — CSS4003 DevOps 2
+# Conference Papers Platform — CSS4003 DevOps 2
 
-> **CSS4003 DevOps 2 — Final Project template (Narxoz University).** Click **“Use this template”** to create your own public repo.
-> Assignment: [final-project.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project.pdf) · Rubric: [final-project-rubric.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-rubric.pdf) · Report template: [final-project-report-template.pdf](https://weeebdev-edu.github.io/css4003/pdfs/final-project-report-template.pdf) · Free tier guide: [free-tier-guide.pdf](https://weeebdev-edu.github.io/css4003/pdfs/free-tier-guide.pdf)
-
-
-A small, production-shaped web service that you **deploy and operate** for your
-final project. The app is done for you, already observable and configurable.
-Your job is everything around it: infrastructure, containers, orchestration,
-CI/CD, secrets, monitoring, logging, security and the database.
-
-Click **Use this template** to create your own repository (public, so it works
-as a portfolio). Read your course's final-project assignment for the exact
-requirements and your personal variant.
+An individually configured DevOps project for deploying and operating a
+conference-paper service on AWS. It uses Terraform, a two-node k3s cluster,
+self-hosted PostgreSQL, S3 backups, Prometheus/Grafana and Fluent Bit logs in
+CloudWatch. See the [architecture diagram](docs/architecture.mmd) and the
+[current project report](REPORT.md) for implementation status and evidence.
 
 ## What the app does
 
@@ -107,27 +100,74 @@ deploy/local/        Prometheus + Grafana config for the local monitoring profil
 .github/workflows/   ci.yml: lint + tests only
 ```
 
-## What is deliberately left for you
+## Production architecture
 
-The template stops at "runs on my laptop". Your project adds, depending on your
-course and variant:
+```mermaid
+flowchart LR
+  U[Users] --> T[Traefik ingress<br/>public k3s server]
+  T --> A[Conference Papers API<br/>2+ Kubernetes pods]
+  A --> P[(PostgreSQL 16<br/>private agent + PVC)]
+  A --> S[(S3 attachments and backups)]
+  A --> M[Prometheus]
+  M --> G[Grafana]
+  K[Fluent Bit on k3s nodes] --> C[CloudWatch Logs]
+  TF[Terraform] --> AWS[AWS VPC, EC2, ECR, S3, Secrets Manager]
+  CI[GitHub Actions CI] --> E[ECR image]
+  E --> A
+```
 
-- **Infrastructure as code** (Terraform) for your cloud: AWS **or** GCP.
-- **Networking**: your own VPC, subnets and firewall rules; the database is
-  never reachable from the internet.
-- **Orchestration**: Kubernetes manifests or a Helm chart (Deployment,
-  Service, Ingress, probes using `/healthz` and `/readyz`, resource limits,
-  autoscaling), or the platform your variant requires.
-- **Database**: your own PostgreSQL / MySQL (and ClickHouse if your variant
-  has it) with separate roles (`admin`, `app_rw`, `app_ro`), a password policy
-  and backups. Start from `app/sql/`, then harden it.
-- **Secrets**: a cloud secret manager (AWS Secrets Manager / SSM Parameter
-  Store, or GCP Secret Manager), delivered to the app as env vars or files.
-- **CI/CD**: extend `ci.yml` with image build, security checks (secret scan,
-  image scan, dependency audit, password policy), push to a registry, deploy
-  and rollback.
-- **Monitoring and logging**: scrape `/metrics`, dashboards, alert rules,
-  central collection of the JSON logs.
+The VPC uses `10.76.0.0/16` with public and private subnets. PostgreSQL runs
+inside Kubernetes on a persistent volume and has no public endpoint. Detailed
+decisions are in [four ADRs](docs/adr/); AWS resource details are in
+[`terraform/README.md`](terraform/README.md).
 
-Keep the app code mostly as it is: you're graded on how you build, ship, secure
-and run it, not on new features.
+## Deploy and operate
+
+Review the Terraform plan and configure AWS credentials before provisioning:
+
+```powershell
+terraform -chdir=terraform init
+terraform -chdir=terraform validate
+terraform -chdir=terraform plan -var='use_learner_lab=true'
+```
+
+The stack needs secrets populated in AWS Secrets Manager outside Terraform.
+Review [`terraform/README.md`](terraform/README.md) before applying; EC2 and NAT
+resources may incur charges. Kubernetes resources are in [`k8s/base.yaml`](k8s/base.yaml).
+
+For routine debugging, inspect nodes and pods, then the app and database logs:
+
+```sh
+kubectl get nodes -o wide
+kubectl -n dv-akim-shakirov-0873 get pods,deploy,svc,ingress,hpa,pvc
+kubectl -n dv-akim-shakirov-0873 logs deployment/dv-akim-shakirov-0873-app
+kubectl -n dv-akim-shakirov-0873 rollout status deployment/dv-akim-shakirov-0873-app
+```
+
+Check `/healthz`, `/readyz`, Prometheus targets, and CloudWatch logs when
+troubleshooting. Roll back the app with:
+
+```sh
+kubectl -n dv-akim-shakirov-0873 rollout undo deployment/dv-akim-shakirov-0873-app
+```
+
+PostgreSQL role migration and its read-only privilege audit are documented in
+[`docs/postgres-role-migration.md`](docs/postgres-role-migration.md). The restore
+script requires a separate empty database; see its usage and evidence checklist
+before running it. Current known gaps are tracked in [`REPORT.md`](REPORT.md).
+
+## Monitoring, logging and CI
+
+Prometheus and Grafana configuration is in [`monitoring/`](monitoring/); the
+dashboard is versioned as JSON. Fluent Bit sends pod logs to CloudWatch. The CI
+workflow runs tests, Gitleaks, pip-audit, Trivy and IaC checks on pull requests.
+Automated deployment and tag-release workflows are not currently present on
+`main`; the report marks CI/CD as incomplete.
+
+## Project documents
+
+- [Report draft and evidence status](REPORT.md)
+- [Evidence capture checklist](docs/evidence-checklist.md)
+- [Cost estimate](docs/cost.md)
+- [Teardown notes](docs/teardown.md)
+- [Changelog](CHANGELOG.md) (added by PR #12, pending merge)
