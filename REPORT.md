@@ -58,8 +58,8 @@ Evidence: S3 listing on 14 December 2026 showed four backup objects, including `
 ## 3. Git workflow
 
 **Branch protection:** screenshot `evidence/github-branch-protection-main.png` shows a rule matching `main`, requiring pull requests, one approval, and status checks before merging. The required-check names are shown separately on PR #8вЂ™s Checks tab.  
-**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8), [#9](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/9), [#10](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/10), and [#11](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/11) are merged. PR [#12](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/12) is open with all four CI jobs passing and awaits review/merge. The rubric requires at least 8 merged PRs over time; current count is 4.  
-**Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. The rubric requires at least 3 semantic-version Releases and a `CHANGELOG.md`. A v1.1.0 changelog entry is included in open PR #12; it is not yet merged or released.  
+**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8), [#9](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/9), [#10](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/10), and [#11](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/11) are merged. PRs [#12](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/12), [#13](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/13), and [#14](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14) are open. The rubric requires at least 8 merged PRs over time; current count is 4.  
+**Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. The rubric requires at least 3 semantic-version Releases and a `CHANGELOG.md`. A v1.1.0 changelog entry is included in open PR #12; it is not yet merged or released. Two further releases remain after v1.0.0.  
 **Conventional commits:** project commits use conventional prefixes.  
 **gitleaks:** CI scans full history on PRs; latest passing runs are linked from PRs #10–#12. A separate final full-history scan and evidence capture are still needed.
 **Pending follow-up:** PR #12 (`fix/guard-postgres-restore-target`) adds an explicit empty test target guard and changelog entry. It is open; merge it before creating the v1.1.0 GitHub release.
@@ -163,7 +163,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`; recent PRs #10–#12 have passing checks. The current `main` branch does not contain CD or tag-release workflows. Deployment on `main`, release with Environment approval, cloud authentication, and automated rollback have not been demonstrated. Implement a Learner Lab-compatible runner/authentication path and show successful deploy and rollback before claiming CI/CD complete.
+PR CI is implemented in `.github/workflows/ci.yml`; recent PRs #10–#14 have passing checks. PR #14 proposes `.github/workflows/deploy-release.yml` using a self-hosted runner and EC2 instance role because Learner Lab cannot create the GitHub OIDC role. The runner and protected `production` Environment still need configuration; neither main deployment nor approved tag release has been demonstrated. Show successful deploy and rollback before claiming CI/CD complete.
 
 ## 13. Infrastructure as code
 
