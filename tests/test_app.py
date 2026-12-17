@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import ConfigError, load_settings
+from app.db import Database
 from app.main import create_app
 from app.security import check_password
 
@@ -94,3 +95,18 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_db_auto_create_can_be_disabled(monkeypatch):
+    monkeypatch.setenv("DB_URL", "sqlite://")
+    monkeypatch.setenv("SECRET_KEY", GOOD_KEY)
+    monkeypatch.setenv("DB_AUTO_CREATE", "no")
+    settings = load_settings()
+    assert settings.db_auto_create is False
+
+    def fail_if_schema_created(_self):
+        raise AssertionError("schema creation must be disabled")
+
+    monkeypatch.setattr(Database, "create_schema", fail_if_schema_created)
+    with TestClient(create_app(settings)):
+        pass
