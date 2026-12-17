@@ -26,7 +26,7 @@ variable "nat_instance_type" {
   type    = string
   default = "t3.small"
 }
-variable "use_learner_lab" {
+variable "use_existing_instance_profile" {
   type    = bool
   default = false
 }
@@ -38,6 +38,12 @@ variable "admin_cidr" {
 variable "key_name" {
   type    = string
   default = null
+}
+
+variable "github_repository" {
+  type        = string
+  default     = "EQZD/dv-akim-shakirov-0873-campus-platform"
+  description = "GitHub owner/repository allowed to assume the deployment role through OIDC."
 }
 variable "aws_cli_profile" {
   type        = string

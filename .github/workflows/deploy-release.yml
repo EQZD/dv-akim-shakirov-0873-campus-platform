@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: production-deploy
@@ -18,16 +20,40 @@ env:
   ECR_REPOSITORY: dv-akim-shakirov-0873-campus-app
   NAMESPACE: dv-akim-shakirov-0873
   DEPLOYMENT: dv-akim-shakirov-0873-app
+  K3S_SERVER_INSTANCE_ID: ${{ vars.K3S_SERVER_INSTANCE_ID }}
+  AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
 
 jobs:
   build-push-deploy:
-    runs-on: [self-hosted, linux, aws, k3s-server]
+    runs-on: ubuntu-latest
     environment:
       name: ${{ startsWith(github.ref, 'refs/tags/') && 'production' || 'development' }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Validate deployment configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${AWS_DEPLOY_ROLE_ARN:?Set repository variable AWS_DEPLOY_ROLE_ARN from Terraform output}"
+          : "${K3S_SERVER_INSTANCE_ID:?Set repository variable K3S_SERVER_INSTANCE_ID from Terraform output}"
+
+      - name: Configure AWS credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify deployment resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          aws ecr describe-repositories --region "$AWS_REGION" --repository-names "$ECR_REPOSITORY" >/dev/null
+          aws ssm describe-instance-information --region "$AWS_REGION" \
+            --filters "Key=InstanceIds,Values=$K3S_SERVER_INSTANCE_ID" \
+            --query 'InstanceInformationList[?PingStatus==`Online`].InstanceId' --output text | grep -Fx "$K3S_SERVER_INSTANCE_ID"
 
       - name: Verify release tag points to main history
         if: startsWith(github.ref, 'refs/tags/')
@@ -37,46 +63,85 @@ jobs:
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
-      - name: Authenticate to ECR using the runner instance role
-        shell: bash
-        run: |
-          set -euo pipefail
-          aws sts get-caller-identity >/dev/null
-          aws ecr get-login-password --region "$AWS_REGION" |
-            docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+      - uses: docker/setup-buildx-action@v3
 
-      - name: Build and push immutable images
-        id: image
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set image tags
+        id: tags
         shell: bash
         run: |
           set -euo pipefail
           image="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY"
-          docker buildx build --load --tag "$image:$GITHUB_SHA" .
-          docker push "$image:$GITHUB_SHA"
+          tags="$image:$GITHUB_SHA"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            docker tag "$image:$GITHUB_SHA" "$image:$GITHUB_REF_NAME"
-            docker push "$image:$GITHUB_REF_NAME"
+            tags+=$'\n'"$image:$GITHUB_REF_NAME"
             echo "app_version=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           else
             echo "app_version=dev" >> "$GITHUB_OUTPUT"
           fi
           echo "image=$image:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "tags<<EOF" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$tags" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy and roll back automatically on failure
+      - name: Build and push immutable images
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+
+      - name: Deploy through SSM and roll back automatically on failure
         env:
-          IMAGE: ${{ steps.image.outputs.image }}
-          APP_VERSION: ${{ steps.image.outputs.app_version }}
+          IMAGE: ${{ steps.tags.outputs.image }}
+          APP_VERSION: ${{ steps.tags.outputs.app_version }}
         shell: bash
         run: |
           set -euo pipefail
+          remote_command=$(cat <<EOF
+          set -euo pipefail
           kubectl -n "$NAMESPACE" set image "deployment/$DEPLOYMENT" "app=$IMAGE"
-          kubectl -n "$NAMESPACE" set env "deployment/$DEPLOYMENT" \
-            "APP_VERSION=$APP_VERSION" "GIT_SHA=$GITHUB_SHA"
+          kubectl -n "$NAMESPACE" set env "deployment/$DEPLOYMENT" "APP_VERSION=$APP_VERSION" "GIT_SHA=$GITHUB_SHA"
           if ! kubectl -n "$NAMESPACE" rollout status "deployment/$DEPLOYMENT" --timeout=180s; then
             kubectl -n "$NAMESPACE" rollout undo "deployment/$DEPLOYMENT"
             kubectl -n "$NAMESPACE" rollout status "deployment/$DEPLOYMENT" --timeout=180s
             exit 1
           fi
+          EOF
+          )
+          params_file="$(mktemp)"
+          trap 'rm -f "$params_file"' EXIT
+          jq -n --arg command "$remote_command" '{commands: [$command]}' > "$params_file"
+          command_id="$(aws ssm send-command \
+            --region "$AWS_REGION" \
+            --instance-ids "$K3S_SERVER_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --timeout-seconds 600 \
+            --parameters "file://$params_file" \
+            --query Command.CommandId --output text)"
+          for attempt in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success)
+                aws ssm get-command-invocation --region "$AWS_REGION" \
+                  --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+                  --query StandardOutputContent --output text
+                exit 0 ;;
+              Failed|Cancelled|TimedOut)
+                aws ssm get-command-invocation --region "$AWS_REGION" \
+                  --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+                  --query StandardErrorContent --output text
+                exit 1 ;;
+              *) sleep 5 ;;
+            esac
+          done
+          echo "SSM deployment did not finish within five minutes" >&2
+          exit 1
 
   create-github-release:
     if: startsWith(github.ref, 'refs/tags/')

@@ -243,20 +243,20 @@ resource "aws_cloudwatch_log_group" "k3s" {
   tags              = { Name = "${local.name}-cloudwatch" }
 }
 
-locals { instance_profile = var.use_learner_lab ? "LabInstanceProfile" : aws_iam_instance_profile.nodes[0].name }
+locals { instance_profile = var.use_existing_instance_profile ? "LabInstanceProfile" : aws_iam_instance_profile.nodes[0].name }
 resource "aws_iam_role" "nodes" {
-  count               = var.use_learner_lab ? 0 : 1
+  count               = var.use_existing_instance_profile ? 0 : 1
   name                = "${local.name}-node-role"
   managed_policy_arns = ["arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"]
   assume_role_policy  = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }] })
 }
 resource "aws_iam_instance_profile" "nodes" {
-  count = var.use_learner_lab ? 0 : 1
+  count = var.use_existing_instance_profile ? 0 : 1
   name  = "${local.name}-node-profile"
   role  = aws_iam_role.nodes[0].name
 }
 resource "aws_iam_role_policy" "nodes" {
-  count = var.use_learner_lab ? 0 : 1
+  count = var.use_existing_instance_profile ? 0 : 1
   role  = aws_iam_role.nodes[0].id
   name  = "${local.name}-node-policy"
   policy = jsonencode({ Version = "2012-10-17", Statement = [
@@ -266,6 +266,79 @@ resource "aws_iam_role_policy" "nodes" {
     { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:DescribeLogStreams", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.k3s.arn}:*" },
     { Effect = "Allow", Action = ["s3:PutObject", "s3:GetObject", "s3:ListBucket"], Resource = [aws_s3_bucket.backups.arn, "${aws_s3_bucket.backups.arn}/*"] }
   ] })
+}
+
+# GitHub Actions receives short-lived credentials through OIDC. Its trust is
+# limited to this repository's development and protected production environments, and its
+# permissions are limited to this stack's ECR repository and k3s server.
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_openid_connect_provider" "github" {
+  arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
+}
+
+resource "aws_iam_role" "github_deploy" {
+  name = "${local.name}-github-deploy"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = data.aws_iam_openid_connect_provider.github.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
+        StringLike = {
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repository}:environment:development",
+            "repo:${var.github_repository}:environment:production"
+          ]
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "github_deploy" {
+  name = "${local.name}-github-deploy-policy"
+  role = aws_iam_role.github_deploy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:DescribeRepositories", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"]
+        Resource = aws_ecr_repository.app.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:DescribeInstanceInformation"]
+        Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:SendCommand"]
+        Resource = "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:SendCommand"]
+        Resource = "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*"
+        Condition = {
+          StringEquals = { "ssm:resourceTag/Name" = "${local.name}-k3s-server" }
+        }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ssm:GetCommandInvocation"]
+        Resource = "*"
+      }
+    ]
+  })
 }
 
 resource "aws_instance" "k3s_server" {

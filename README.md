@@ -128,7 +128,7 @@ Review the Terraform plan and configure AWS credentials before provisioning:
 ```powershell
 terraform -chdir=terraform init
 terraform -chdir=terraform validate
-terraform -chdir=terraform plan -var='use_learner_lab=true'
+terraform -chdir=terraform plan -var='use_existing_instance_profile=false'
 ```
 
 The stack needs secrets populated in AWS Secrets Manager outside Terraform.
@@ -161,10 +161,12 @@ before running it. Current known gaps are tracked in [`REPORT.md`](REPORT.md).
 Prometheus and Grafana configuration is in [`monitoring/`](monitoring/); the
 dashboard is versioned as JSON. Fluent Bit sends pod logs to CloudWatch. The CI
 workflow runs tests, Gitleaks, pip-audit, Trivy and IaC checks on pull requests.
-The Learner Lab-compatible deploy/release workflow is in
-[`deploy-release.yml`](.github/workflows/deploy-release.yml). The self-hosted
-runner and protected production environment still need setup; the first main
-deployment is queued because no runner is registered.
+The AWS deploy/release workflow is in
+[`deploy-release.yml`](.github/workflows/deploy-release.yml). It uses GitHub
+OIDC for short-lived AWS credentials and SSM to deploy. Configure the role ARN,
+server ID and protected production environment as described in
+[`docs/cicd-runner.md`](docs/cicd-runner.md); the first deploy has not yet
+succeeded.
 
 ## Project documents
 
