@@ -53,16 +53,16 @@ Scripts: [`ops/backup.sh`](ops/backup.sh), [`ops/restore.sh`](ops/restore.sh), [
 Schedule: Kubernetes CronJob at `35 4 * * *` UTC; see `k8s/`.  
 VM bootstrap: Terraform EC2 user data/cloud-init configuration.
 
-Evidence: S3 listing on 14 December 2026 showed four backup objects, including `20261214T043500Z.sql.gz`. The Kubernetes CronJob `dv-akim-shakirov-0873-postgres-backup` was scheduled at `35 4 * * *`; recorded scheduled and manual Jobs completed. A restore attempt exposed a version mismatch (`pg_dump` 17.12 against PostgreSQL 16.6) and was partial; it is not successful restore evidence. PR #9 fixed the backup client major-version check. PR #12 added safeguards requiring an explicit non-production, empty restore target and is merged. A clean restore has not been completed. AWS CLI currently reports an expired Learner Lab session. Refresh credentials, verify a new backup, restore to an empty test database, prove restored data, and save command output before claiming this criterion complete.
+Evidence: S3 listing on 14 December 2026 showed four backup objects, including `20261214T043500Z.sql.gz`. The Kubernetes CronJob `dv-akim-shakirov-0873-postgres-backup` was scheduled at `35 4 * * *`; recorded scheduled and manual Jobs completed. A restore attempt exposed a version mismatch (`pg_dump` 17.12 against PostgreSQL 16.6) and was partial; it is not successful restore evidence. PR #9 fixed the backup client major-version check. PR #12 added safeguards requiring an explicit non-production, empty restore target and is merged. A clean restore has not been completed. AWS CLI access was refreshed on 18 December 2026; run a new backup and restore it to an empty test database, prove restored data, and save command output before claiming this criterion complete.
 
 ## 3. Git workflow
 
 **Branch protection:** screenshot `evidence/github-branch-protection-main.png` shows a rule matching `main`, requiring pull requests, one approval, and status checks before merging. The required-check names are shown separately on PR #8вЂ™s Checks tab.  
-**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8) through [#14](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14) are merged. Current count: 7; the rubric requires at least 8 merged PRs over time.
+**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8) through [#15](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/15) are merged. Current count: 8; the rubric requirement is met.
 **Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. `CHANGELOG.md` now contains the proposed v1.1.0 notes. Two more semantic-version releases are required; v1.1.0 must wait until a successful tag workflow is possible.
 **Conventional commits:** project commits use conventional prefixes.  
-**gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#14. A separate final full-history scan and evidence capture are still needed.
-**Pending follow-up:** the initial `deploy-and-release` main run is [queued](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50155640437) because the self-hosted runner was not registered. PR #16 replaces it with a GitHub-hosted runner and short-lived Learner Lab credentials. Update the credentials and configure protected `production` approval, then complete a successful deployment before publishing v1.1.0.
+**gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#16. A separate final full-history scan and evidence capture are still needed.
+**Pending follow-up:** PR #16 replaces the self-hosted runner with a GitHub-hosted runner and short-lived Learner Lab credentials. The repository variable and production approval environment are configured; the temporary AWS secrets must be refreshed after each lab login. Complete a successful deployment before publishing v1.1.0.
 
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported вЂњNo leaks detectedвЂќ. Branch protection screenshot shows the `main` rule requires pull requests, one approval, and status checks. The screenshots below are embedded in this report.
 
@@ -163,7 +163,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#15 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`. Its self-hosted runner approach was incompatible with the server's available resources; PR #16 changes to a GitHub-hosted runner with temporary Learner Lab credentials and SSM deployment. The secrets and production approval still need setup. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
+PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#16 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`; its self-hosted runner approach was incompatible with the server's limited resources. PR #16 changes to a GitHub-hosted runner with temporary Learner Lab credentials and SSM deployment. The production Environment approval and instance ID variable are configured, and short-lived secrets are staged. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
 
 ## 13. Infrastructure as code
 
@@ -189,7 +189,8 @@ The hardest issue was tracing application logs into CloudWatch: Kubernetes metad
 ## Final checklist before submission
 
 - [ ] Export this report to PDF and attach all evidence images.
-- [ ] Verify branch protection, reach 8 merged PRs over project time (7 currently merged), and publish 3 semantic releases (1 currently exists); do not create artificial history solely to inflate counts.
+- [x] Verify branch protection and reach 8 merged PRs over project time.
+- [ ] Publish 3 semantic releases (1 currently exists); do not create artificial history solely to inflate counts.
 - [ ] Capture a gate-blocked PR and its fix; rerun gitleaks over full history.
 - [ ] Finish node failure evidence, clean restore, database role/password-policy proof, secret rotation, CI/CD deploy/approval/rollback, and Terraform teardown evidence where feasible.
 - [ ] Complete firewall least-privilege review, final cost estimate, and short demo video.
