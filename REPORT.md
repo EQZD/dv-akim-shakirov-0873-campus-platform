@@ -2,7 +2,7 @@
 
 **Student:** Akim Shakirov  
 **Repository:** [EQZD/dv-akim-shakirov-0873-campus-platform](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform)  
-**Final commit:** pending final submission tag (current `main`: `cc56e56`, verify before submission)  
+**Final commit:** pending final submission tag; record the exact SHA when the platform is frozen.
 **Cloud track:** AWS Learner Lab  
 **Demo video:** not recorded yet  
 **Live URL:** previously available; verify before presentation.
@@ -53,16 +53,16 @@ Scripts: [`ops/backup.sh`](ops/backup.sh), [`ops/restore.sh`](ops/restore.sh), [
 Schedule: Kubernetes CronJob at `35 4 * * *` UTC; see `k8s/`.  
 VM bootstrap: Terraform EC2 user data/cloud-init configuration.
 
-Evidence: S3 listing on 14 December 2026 showed four backup objects, including `20261214T043500Z.sql.gz`. The Kubernetes CronJob `dv-akim-shakirov-0873-postgres-backup` was scheduled at `35 4 * * *`; recorded scheduled and manual Jobs completed. A restore attempt exposed a version mismatch (`pg_dump` 17.12 against PostgreSQL 16.6) and was partial; it is not successful restore evidence. PR #9 fixed the backup client major-version check and was merged with CI passing. PR #12 adds safeguards requiring an explicit non-production, empty restore target; it is open and all four CI jobs passed as of 18 December 2026. A clean restore has not been completed. The AWS CLI session expired before a new cloud verification could run. Refresh Learner Lab credentials, verify a new backup, restore to an empty test database, prove restored data, and save command output before claiming this criterion complete.
+Evidence: S3 listing on 14 December 2026 showed four backup objects, including `20261214T043500Z.sql.gz`. The Kubernetes CronJob `dv-akim-shakirov-0873-postgres-backup` was scheduled at `35 4 * * *`; recorded scheduled and manual Jobs completed. A restore attempt exposed a version mismatch (`pg_dump` 17.12 against PostgreSQL 16.6) and was partial; it is not successful restore evidence. PR #9 fixed the backup client major-version check. PR #12 added safeguards requiring an explicit non-production, empty restore target and is merged. A clean restore has not been completed. AWS CLI currently reports an expired Learner Lab session. Refresh credentials, verify a new backup, restore to an empty test database, prove restored data, and save command output before claiming this criterion complete.
 
 ## 3. Git workflow
 
 **Branch protection:** screenshot `evidence/github-branch-protection-main.png` shows a rule matching `main`, requiring pull requests, one approval, and status checks before merging. The required-check names are shown separately on PR #8вЂ™s Checks tab.  
-**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8), [#9](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/9), [#10](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/10), and [#11](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/11) are merged. PRs [#12](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/12), [#13](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/13), and [#14](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14) are open. The rubric requires at least 8 merged PRs over time; current count is 4.
-**Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. The rubric requires at least 3 semantic-version Releases and a `CHANGELOG.md`. A v1.1.0 changelog entry is included in open PR #12; it is not yet merged or released. Two further releases remain after v1.0.0.
+**PRs:** PRs [#8](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/8) through [#14](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14) are merged. Current count: 7; the rubric requires at least 8 merged PRs over time.
+**Releases:** one GitHub release exists, `v1.0.0 — Conference Papers Platform`. `CHANGELOG.md` now contains the proposed v1.1.0 notes. Two more semantic-version releases are required; v1.1.0 must wait until a successful tag workflow is possible.
 **Conventional commits:** project commits use conventional prefixes.  
-**gitleaks:** CI scans full history on PRs; latest passing runs are linked from PRs #10–#12. A separate final full-history scan and evidence capture are still needed.
-**Pending follow-up:** PR #12 (`fix/guard-postgres-restore-target`) adds an explicit empty test target guard and changelog entry. It is open; merge it before creating the v1.1.0 GitHub release.
+**gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#14. A separate final full-history scan and evidence capture are still needed.
+**Pending follow-up:** the `deploy-and-release` main run is [queued](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50155640437) because the repository has no self-hosted runner registered. Configure the runner and protected `production` Environment, then complete a successful deployment before publishing v1.1.0.
 
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported вЂњNo leaks detectedвЂќ. Branch protection screenshot shows the `main` rule requires pull requests, one approval, and status checks. The screenshots below are embedded in this report.
 
@@ -163,7 +163,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`; recent PRs #10–#14 have passing checks. PR #14 proposes `.github/workflows/deploy-release.yml` using a self-hosted runner and EC2 instance role because Learner Lab cannot create the GitHub OIDC role. The runner and protected `production` Environment still need configuration; neither main deployment nor approved tag release has been demonstrated. Show successful deploy and rollback before claiming CI/CD complete.
+PR CI is implemented in `.github/workflows/ci.yml`; PRs #10–#14 passed the required checks. PR #14 added `.github/workflows/deploy-release.yml`, using a self-hosted runner and EC2 instance role because Learner Lab cannot create the GitHub OIDC role. The workflow on `main` is queued because no runner is registered. The `production` Environment is not configured. No main deployment or approved tag release has been demonstrated; CI/CD remains incomplete until those runs succeed.
 
 ## 13. Infrastructure as code
 
@@ -189,7 +189,7 @@ The hardest issue was tracing application logs into CloudWatch: Kubernetes metad
 ## Final checklist before submission
 
 - [ ] Export this report to PDF and attach all evidence images.
-- [ ] Verify branch protection, reach 8 merged PRs over project time (4 currently merged), and publish 3 semantic releases (1 currently exists); do not create artificial history solely to inflate counts.
+- [ ] Verify branch protection, reach 8 merged PRs over project time (7 currently merged), and publish 3 semantic releases (1 currently exists); do not create artificial history solely to inflate counts.
 - [ ] Capture a gate-blocked PR and its fix; rerun gitleaks over full history.
 - [ ] Finish node failure evidence, clean restore, database role/password-policy proof, secret rotation, CI/CD deploy/approval/rollback, and Terraform teardown evidence where feasible.
 - [ ] Complete firewall least-privilege review, final cost estimate, and short demo video.

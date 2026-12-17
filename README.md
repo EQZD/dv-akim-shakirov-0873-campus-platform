@@ -161,9 +161,10 @@ before running it. Current known gaps are tracked in [`REPORT.md`](REPORT.md).
 Prometheus and Grafana configuration is in [`monitoring/`](monitoring/); the
 dashboard is versioned as JSON. Fluent Bit sends pod logs to CloudWatch. The CI
 workflow runs tests, Gitleaks, pip-audit, Trivy and IaC checks on pull requests.
-A Learner Lab-compatible deploy/release workflow is proposed in [PR #14](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14).
-The self-hosted runner and protected production environment still need setup,
-and no successful automated deployment has been recorded.
+The Learner Lab-compatible deploy/release workflow is in
+[`deploy-release.yml`](.github/workflows/deploy-release.yml). The self-hosted
+runner and protected production environment still need setup; the first main
+deployment is queued because no runner is registered.
 
 ## Project documents
 
@@ -171,5 +172,5 @@ and no successful automated deployment has been recorded.
 - [Evidence capture checklist](docs/evidence-checklist.md)
 - [Cost estimate](docs/cost.md)
 - [Teardown notes](docs/teardown.md)
-- [Self-hosted CD runner setup and workflow proposal](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/14)
-- [Changelog](CHANGELOG.md) (added by PR #12, pending merge)
+- [Self-hosted CD runner setup](docs/cicd-runner.md)
+- [Changelog](CHANGELOG.md)
