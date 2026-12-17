@@ -94,3 +94,11 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_db_auto_create_can_be_disabled(monkeypatch):
+    monkeypatch.setenv("DB_URL", "sqlite://")
+    monkeypatch.setenv("SECRET_KEY", GOOD_KEY)
+    monkeypatch.setenv("DB_AUTO_CREATE", "no")
+    settings = load_settings()
+    assert settings.db_auto_create is False

@@ -63,6 +63,7 @@ secrets are mounted).
 | `SECRET_KEY` | **yes** | 48 random chars | App secret. The app refuses to start if it's missing or shorter than 32 characters. |
 | `DB_URL` | **yes** | `postgresql+psycopg://app_rw:${DB_PASSWORD}@db:5432/campus` | Database. Use `mysql+pymysql://...` for MySQL. |
 | `DB_PASSWORD` | if `DB_URL` has `${DB_PASSWORD}` | from your secret manager | Filled into `DB_URL` and URL-encoded by the app. |
+| `DB_AUTO_CREATE` | no | `yes` | Creates tables at app startup for local development. Set to `no` in production and apply schema changes with the database admin role. |
 | `CLICKHOUSE_URL` | no | `clickhouse://analytics:PW@clickhouse:8123/campus` | Enables the ClickHouse events table. |
 | `STORAGE_BACKEND` | no | `local` · `s3` · `gcs` | Where attachments go. |
 | `BUCKET` | for s3/gcs | `ivanov-230103-files` | Bucket name (or a folder for `local`). |

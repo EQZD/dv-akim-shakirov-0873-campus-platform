@@ -21,7 +21,10 @@ data:
     GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
     GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rw;
     GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
-    ALTER DEFAULT PRIVILEGES FOR ROLE app_rw IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
+    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_rw;
+    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO app_rw;
+    ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public GRANT SELECT ON TABLES TO app_ro;
+    -- Schema changes are applied separately by an admin-controlled migration.
 ---
 apiVersion: v1
 kind: Service
@@ -124,6 +127,7 @@ data:
   APP_VERSION: "1.0.0"
   APP_OWNER: Akim Shakirov
   DB_URL: postgresql+psycopg://app_rw:${DB_PASSWORD}@dv-akim-shakirov-0873-postgres:5432/campus
+  DB_AUTO_CREATE: "no"
   STORAGE_BACKEND: s3
   BUCKET: dv-akim-shakirov-0873-backups
   PASSWORD_MIN_LENGTH: "16"
