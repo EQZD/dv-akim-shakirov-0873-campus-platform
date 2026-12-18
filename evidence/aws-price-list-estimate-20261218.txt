@@ -1,0 +1,15 @@
+﻿AWS cost estimate snapshot — 2026-12-18
+Region: eu-central-1
+
+Live inventory: 3 running shared Linux t3.small EC2 instances; 3 in-use gp3 root disks of 8 GiB each; 2 in-use public IPv4 addresses. The 10 GiB PostgreSQL local-path PVC is on the agent node and is not a separate EBS volume.
+
+On-Demand estimate, 730-hour month:
+EC2: 3 * 730 * $0.024/hour = $52.56
+EBS: 3 * 8 GiB * $0.0952/GB-month = $2.2848
+Public IPv4: 2 * 730 * $0.005/hour = $7.30
+Baseline: $62.1448, rounded to $62.14/month.
+
+Excluded: CloudWatch ingestion/storage, S3 and ECR storage/requests, Secrets Manager API, outbound transfer, T3 CPU-credit surplus, snapshots, taxes. This is list price, before account credits/free-tier.
+
+Terraform review: terraform -chdir=terraform plan -refresh=false -input=false -no-color
+Plan: 5 to add, 1 to change, 5 to destroy. Replacements include k3s server, agent, NAT, NAT EIP association, and monitoring provisioner. Not applied. Agent replacement risks local-path PostgreSQL data.

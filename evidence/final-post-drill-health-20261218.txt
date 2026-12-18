@@ -1,0 +1,5 @@
+﻿Final post-drill check: 2026-12-18 04:29:05 +05:00
+GET / HTTP 200
+GET /healthz HTTP 200: {"status":"ok"}
+GET /readyz HTTP 200: ready=True, db=True, storage=True
+GET /api/papers HTTP 200: []

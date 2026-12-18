@@ -1,0 +1,4 @@
+﻿Captured: 2026-12-18 00:44:25 UTC
+GET /healthz HTTP 200: {"status":"ok"}
+GET /readyz HTTP 200: {"ready":true,"checks":{"db":true,"storage":true}}
+GET /api/papers HTTP 200: []

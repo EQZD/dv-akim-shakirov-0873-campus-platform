@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Output": "Completed 1.0 KiB/1.0 KiB (15.9 KiB/s) with 1 file(s) remaining\rdownload: s3://dv-akim-shakirov-0873-backups/postgres/20261217T225928Z.sql.gz to ../tmp/tmp.5ZWNImCYga\nSET\nSET\nSET\nSET\nSET\n set_config \n------------\n \n(1 row)\n\nSET\nSET\nSET\nSET\nSET\nSET\nCREATE TABLE\nALTER TABLE\nCREATE SEQUENCE\nALTER SEQUENCE\nALTER SEQUENCE\nCREATE TABLE\nALTER TABLE\nALTER TABLE\nCOPY 0\nCOPY 1\n setval \n--------\n      1\n(1 row)\n\nALTER TABLE\nALTER TABLE\nGRANT\nGRANT\n",
+    "Error": ""
+}

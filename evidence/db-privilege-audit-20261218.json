@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Out": "                   name                    | actual | expected | passed \n-------------------------------------------+--------+----------+--------\n app_rw can SELECT papers                  | t      | t        | t\n app_rw can INSERT papers                  | t      | t        | t\n app_rw can UPDATE papers                  | t      | t        | t\n app_rw can DELETE papers                  | t      | t        | t\n app_rw can CREATE in public               | f      | f        | t\n app_ro can SELECT papers                  | t      | t        | t\n app_ro can INSERT papers                  | f      | f        | t\n admin owns papers                         | t      | t        | t\n admin owns papers_id_seq                  | t      | t        | t\n app_rw owns papers or inherits owner role | f      | f        | t\n(10 rows)\n\nDO\n",
+    "Err": ""
+}
