@@ -1,6 +1,7 @@
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
 import textwrap
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).parent
 font = ImageFont.load_default(size=16)
