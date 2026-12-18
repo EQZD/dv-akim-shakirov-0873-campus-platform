@@ -1,0 +1,7 @@
+Database: campus (live PostgreSQL 16)
+papers table owner: app_rw
+app_ro INSERT privilege on papers: false
+Roles found: app_ro LOGIN; app_rw LOGIN; admin role absent.
+Because app_rw owns papers, it can DROP the table. Full least-privilege separation is not proven.
+Read-only metadata queries; no application data or credentials displayed.
+Captured: 2026-12-18 04:14 Кызылорда (зима)

@@ -1,0 +1,6 @@
+Drill: server node cordoned (SchedulingDisabled); one app pod evicted.
+Replacement app pod scheduled on the remaining agent node; deployment returned to 2/2.
+External /healthz returned HTTP 200; /readyz returned ready=true, db=true, storage=true.
+Nodes were uncordoned after the drill; final state: both nodes Ready, one app replica per node.
+Scope note: EC2 host was not stopped and PostgreSQL remained on its node; this is a cordon/eviction rescheduling drill, not a full host-loss simulation.
+Captured: 2026-12-18 04:20 Кызылорда (зима)

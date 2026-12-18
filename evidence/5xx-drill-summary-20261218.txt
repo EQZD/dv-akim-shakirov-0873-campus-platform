@@ -1,0 +1,8 @@
+Controlled drill: temporarily renamed the empty campus.papers table; sent 20 GET /api/papers requests directly to one app pod.
+Observed responses: 20/20 HTTP 500.
+In-process Prometheus counter afterward: http_requests_total{method="GET",route="/api/papers",status="500"} = 20.
+Cleanup: original table name restored; papers row count remained 0.
+After drill: external /readyz returned ready=true, db=true, storage=true.
+ConferencePapersHigh5xxRate did not fire; this brief burst was shorter than its 5-minute for interval.
+The metric was read from the app pod; this drill does not prove alert firing/recovery.
+Captured: 2026-12-18 04:26 Кызылорда (зима)

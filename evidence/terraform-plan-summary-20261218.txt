@@ -1,0 +1,8 @@
+Captured: 2026-12-18 03:54 Кызылорда (зима)
+Plan: 5 add, 1 change, 5 destroy.
+replacement: aws_eip_association.nat
+replacement: aws_instance.k3s_agent
+replacement: aws_instance.k3s_server
+replacement: aws_instance.nat
+replacement: terraform_data.monitoring
+Plan was not applied.

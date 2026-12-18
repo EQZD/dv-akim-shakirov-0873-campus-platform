@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Output": "t\n0\nhttp_requests_total{method=\"GET\",route=\"/api/papers\",status=\"500\"} 20.0\nhttp_requests_total{method=\"GET\",route=\"/metrics\",status=\"500\"} 1.0\nhttp_requests_created{method=\"GET\",route=\"/api/papers\",status=\"500\"} 1.7975498543259046e+09\nhttp_requests_created{method=\"GET\",route=\"/metrics\",status=\"500\"} 1.7975498584192948e+09\n",
+    "Error": ""
+}

@@ -46,8 +46,8 @@ tokens, kubeconfig contents, private keys, and secret values out of every captur
 ## Suggested capture flow
 
 Use descriptive names such as `01-app-health.png`, `02-cluster.png`, and save
-them under `evidence/`. The directory is git-ignored; attach the images to the
-submitted PDF/report separately. Capture screens at readable zoom and include
+them under `evidence/`. The evidence folder is committed with the project.
+Capture screens at readable zoom and include
 the relevant URL, command, or AWS region, without exposing secret material.
 
 Do not run destructive tests (database drop/restore, node termination, or

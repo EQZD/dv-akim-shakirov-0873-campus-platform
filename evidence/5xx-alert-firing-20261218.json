@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Out": "{\"state\":\"firing\",\"activeAt\":\"2026-12-18T00:02:37.489880771Z\",\"labels\":{\"alertname\":\"ConferencePapersHigh5xxRate\",\"severity\":\"warning\"}}\nhttp_requests_total{method=\"GET\",route=\"/metrics\",status=\"500\"} 17.0\nhttp_requests_total{method=\"GET\",route=\"/api/papers\",status=\"500\"} 369.0\nhttp_requests_total{method=\"POST\",route=\"/api/papers/{item_id}/attachment\",status=\"500\"} 99.0\n\nhttp_requests_total{method=\"GET\",route=\"/api/papers\",status=\"500\"} 21.0\nhttp_requests_total{method=\"GET\",route=\"/metrics\",status=\"500\"} 10.0\nhttp_requests_total{method=\"POST\",route=\"/api/papers/{item_id}/attachment\",status=\"500\"} 98.0\n\n",
+    "Err": ""
+}

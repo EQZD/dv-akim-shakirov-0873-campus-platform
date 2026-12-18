@@ -1,0 +1,50 @@
+﻿[
+    {
+        "Group": "dv-akim-shakirov-0873-nodes-sg",
+        "Id": "sg-03338b908dc09b607",
+        "Egress": [
+            {
+                "Protocol": "-1",
+                "IPv4": [
+                    "0.0.0.0/0"
+                ]
+            }
+        ]
+    },
+    {
+        "Group": "default",
+        "Id": "sg-0177949dd36bfa0c0",
+        "Egress": [
+            {
+                "Protocol": "-1",
+                "IPv4": [
+                    "0.0.0.0/0"
+                ]
+            }
+        ]
+    },
+    {
+        "Group": "dv-akim-shakirov-0873-web-sg",
+        "Id": "sg-0e08751b5a346de00",
+        "Egress": [
+            {
+                "Protocol": "-1",
+                "IPv4": [
+                    "0.0.0.0/0"
+                ]
+            }
+        ]
+    },
+    {
+        "Group": "dv-akim-shakirov-0873-db-sg",
+        "Id": "sg-0fa78d1cb1f7d0f5e",
+        "Egress": [
+            {
+                "Protocol": "-1",
+                "IPv4": [
+                    "10.76.0.0/16"
+                ]
+            }
+        ]
+    }
+]

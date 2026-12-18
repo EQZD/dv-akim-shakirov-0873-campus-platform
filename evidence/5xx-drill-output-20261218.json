@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Failed",
+    "Output": "ALTER TABLE\ntable temporarily unavailable; issuing 20 controlled requests\nrequest_1_status=500\nrequest_2_status=500\nrequest_3_status=500\nrequest_4_status=500\nrequest_5_status=500\nrequest_6_status=500\nrequest_7_status=500\nrequest_8_status=500\nrequest_9_status=500\nrequest_10_status=500\nrequest_11_status=500\nrequest_12_status=500\nrequest_13_status=500\nrequest_14_status=500\nrequest_15_status=500\nrequest_16_status=500\nrequest_17_status=500\nrequest_18_status=500\nrequest_19_status=500\nrequest_20_status=500\n",
+    "Error": "command terminated with exit code 1\nfailed to run commands: exit status 1"
+}

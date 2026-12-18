@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Output": "NAME                                           STATUS   ROLES           AGE    VERSION\nip-10-76-1-172.eu-central-1.compute.internal   Ready    control-plane   4d7h   v1.37.3+k3s1\nip-10-76-2-86.eu-central-1.compute.internal    Ready    agent           4d6h   v1.37.3+k3s1\nNAME                        READY   UP-TO-DATE   AVAILABLE   AGE\ndv-akim-shakirov-0873-app   2/2     2            2           4d6h\nNAME                                         READY   STATUS    RESTARTS   AGE     IP           NODE                                           NOMINATED NODE   READINESS GATES\ndv-akim-shakirov-0873-app-56d7b998c4-qqhgj   1/1     Running   0          2m33s   10.42.1.25   ip-10-76-2-86.eu-central-1.compute.internal    <none>           <none>\ndv-akim-shakirov-0873-app-56d7b998c4-rwdd4   1/1     Running   0          88s     10.42.0.39   ip-10-76-1-172.eu-central-1.compute.internal   <none>           <none>\n",
+    "Error": ""
+}

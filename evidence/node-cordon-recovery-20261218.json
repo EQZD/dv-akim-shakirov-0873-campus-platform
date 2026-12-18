@@ -1,0 +1,5 @@
+﻿{
+    "Status": "Success",
+    "Output": "node/ip-10-76-2-86.eu-central-1.compute.internal cordoned\npod \"dv-akim-shakirov-0873-app-56d7b998c4-crxkx\" deleted from dv-akim-shakirov-0873 namespace\nWaiting for deployment \"dv-akim-shakirov-0873-app\" rollout to finish: 1 of 2 updated replicas are available...\ndeployment \"dv-akim-shakirov-0873-app\" successfully rolled out\nNAME                                         READY   STATUS    RESTARTS   AGE   IP           NODE                                           NOMINATED NODE   READINESS GATES\ndv-akim-shakirov-0873-app-56d7b998c4-qqhgj   1/1     Running   0          76s   10.42.1.25   ip-10-76-2-86.eu-central-1.compute.internal    <none>           <none>\ndv-akim-shakirov-0873-app-56d7b998c4-rwdd4   1/1     Running   0          11s   10.42.0.39   ip-10-76-1-172.eu-central-1.compute.internal   <none>           <none>\n",
+    "Error": ""
+}

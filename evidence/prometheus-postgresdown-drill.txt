@@ -1,0 +1,18 @@
+Controlled PostgreSQLDown alert drill — 2026-12-14
+SSM command: 2f6e9e57-07f2-45e7-9d58-ef7173c57b50
+
+Method: temporarily changed only the postgres-exporter DATA_SOURCE_NAME to 127.0.0.1:1. The PostgreSQL server and application remained running. The command trap restored the original exporter DSN.
+
+FIRING snapshot:
+alertname=PostgreSQLDown
+instance=dv-akim-shakirov-0873-postgres-exporter:9187
+severity=critical
+state=firing
+activeAt=2026-12-14T12:10:22.489880771Z
+value=0e+00
+
+Recovery snapshot after restoring exporter:
+alerts=[]
+Prometheus targets: conference-papers=up, postgres-exporter=up, both lastError empty
+Application readiness: {"ready":true,"checks":{"db":true,"storage":true}}
+SSM invocation: Success, elapsed 2m57.997s, no StandardErrorContent.

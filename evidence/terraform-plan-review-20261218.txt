@@ -1,0 +1,6 @@
+﻿Terraform plan review — 2026-12-18
+Command: terraform -chdir=terraform plan -refresh=false -input=false -no-color
+Result: 5 to add, 1 to change, 5 to destroy.
+Replacements: aws_instance.k3s_server, aws_instance.k3s_agent, aws_instance.nat, aws_eip_association.nat, terraform_data.monitoring.
+In-place change: aws_route.private_egress.
+Decision: not applied. Replacing the agent risks PostgreSQL local-path data; no apply or teardown performed.

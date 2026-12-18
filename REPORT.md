@@ -8,7 +8,7 @@
 
 **Latest availability check (18 December 2026, 00:44 UTC):** `/healthz`, `/readyz`, and `/api/papers` returned HTTP 200; readiness reported database and storage healthy. [Current command output](evidence/live-health-20261218.txt)
 
-> Evidence status: screenshots and command output are stored under [`evidence/`](evidence/README.md) and linked below. The evidence folder is git-ignored, so submit it alongside the report or as a separate archive. Remaining checks are marked explicitly; no unverified result is claimed as complete.
+> Evidence status: screenshots and command output are stored under [`evidence/`](evidence/README.md) and linked below. Remaining checks are marked explicitly; no unverified result is claimed as complete.
 
 ## 0. My variant
 
@@ -230,5 +230,5 @@ The hardest issue was tracing application logs into CloudWatch: Kubernetes metad
 - [x] Capture a security gate blocking a PR and the corrected PR passing. [PR #7 blocked](evidence/github-actions-blocked-iac-pr7.png) · [PR #8 fixed](evidence/github-actions-fixed-pr8.png).
 - [x] Review broad security-group egress and collect a current full-history gitleaks result. Broad web/nodes egress remains; see the live inventory and scan evidence above.
 - [x] Capture a current list-price estimate and review a fresh Terraform plan. Do not apply the instance replacements; teardown or redeployment from zero remains outstanding. [Estimate](docs/cost.md) · [plan summary](evidence/terraform-plan-review-20261218.txt).
-- [ ] Export the report to PDF and submit `evidence/` alongside it; the evidence folder is git-ignored. The binary Terraform plan is local-only and should not be submitted.
+- [ ] Export the report to PDF for submission. Evidence is committed under `evidence/`; the binary Terraform plan is local-only and should not be submitted.
 - [ ] Keep credentials, secret values, kubeconfig, Terraform state, and private keys out of the submission.
