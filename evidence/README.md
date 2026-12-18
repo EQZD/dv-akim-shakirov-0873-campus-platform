@@ -58,7 +58,7 @@ Use the relative links below to open the image or output. Evidence is committed 
 - [Live PostgreSQL role and privilege check](live-postgres-privilege-check-20261218.png) and [sanitized output](live-postgres-privilege-check-20261218.txt); app_rw still owns the table.
 - [Successful isolated restore screenshot](restore-success-20261218.png); [restore SSM output](restore-test-20261218.json), [post-restore row counts](restore-row-verification-20261218.json), and [fresh PG16 backup output](backup-client16-20261218.json).
 - [Restore database inventory](restore-target-inventory-20261218.json) showing prior test database state before the new isolated restore.
-- [Manual SECRET_KEY rotation and app health after rollout](secret-rotation-result-20261218.png), [SSM sync/rollout output](secret-rotation-sync-20261218.txt), and [version metadata](secret-rotation-versions-20261218.json). The weekly workflow is configured; capture a successful scheduled run after merge.
+- [Manual SECRET_KEY rotation and app health after rollout](secret-rotation-result-20261218.png), [SSM sync/rollout output](secret-rotation-sync-20261218.txt), and [version metadata](secret-rotation-versions-20261218.json). A later manual workflow dispatch failed before SSM was invoked; its fix is in PR #18. Manual verification after merge and the first scheduled run remain pending.
 - [Rotation disabled before manual update](secrets-rotation-disabled-before-20261218.png).
 - [Terraform plan summary](terraform-plan-summary-20261218.png) and [sanitized counts](terraform-plan-summary-20261218.txt); the plan was not applied because it replaces running nodes.
 - [Current live health/readiness/API checks](live-health-20261218.txt), captured 18 December 2026 at 00:44 UTC.
