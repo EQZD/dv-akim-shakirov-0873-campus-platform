@@ -42,9 +42,6 @@
         dev[Developer] --> gh[GitHub Actions<br/>CI · checks · image build]
         gh -->|image tagged by commit SHA| ecr
         ecr -->|pull image| app
-        gh -. deployment workflow<br/>not yet demonstrated .-> cluster
+        gh -. deployment via OIDC and SSM .-> cluster
         tf[Terraform] -->|provisions| aws
     end
-
-    classDef pending stroke-dasharray: 5 5;
-    class dev,gh,tf pending;

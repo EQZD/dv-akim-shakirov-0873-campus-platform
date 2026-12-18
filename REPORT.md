@@ -2,7 +2,7 @@
 
 **Student:** Akim Shakirov
 **Repository:** [EQZD/dv-akim-shakirov-0873-campus-platform](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform)
-**Final commit:** `218a468c96bddfcbfca8bd256e14f9570a437ad2` (deployment commit for `v1.1.0`; update if later changes are committed)
+**Release commit:** `4ef0245a3b853b7b45a6ec7de1dc03d74ea225a8` (merge commit for release `v1.3.0`)
 **Cloud track:** AWS account, `eu-central-1`
 **Live URL:** `http://3.79.148.77/` (verify before presentation)
 
@@ -61,15 +61,13 @@ Evidence: the Kubernetes CronJob uses `35 4 * * *` UTC. On 18 December, a fresh 
 ## 3. Git workflow
 
 **Branch protection:** [screenshot](evidence/github-branch-protection-main.png) shows a rule matching `main`, requiring pull requests, one approval, and status checks before merging. The required-check names appear on the [PR #8 Checks tab](evidence/github-pr8-checks-merged.png).
-**PRs:** PRs #8 through #16 are merged. Current count: 9; the rubric requirement is met.
-**Releases:** [`v1.0.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.0.0) and [`v1.1.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.1.0) are published; `v1.1.0` passed the production deployment workflow. The `v1.2.0` change set is prepared on `feat/v1-2-db-audit-and-secret-rotation`; release is pending protected-branch review and the tag deployment.
+**PRs:** PRs #8 through #17 are merged. Current count: 10; the rubric requirement is met.
+**Releases:** [`v1.0.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.0.0), [`v1.1.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.1.0), and [`v1.3.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0) are published. The `v1.3.0` production deployment and release workflow succeeded on 18 December 2026.
 
-Evidence: [v1.1.0 release page](evidence/github-release-v1-1-0-page.png) · [successful deployment workflow](evidence/github-actions-deploy-v1-1-0.png).
+Evidence: [v1.1.0 deployment](evidence/github-actions-deploy-v1-1-0.png) · [successful v1.3.0 workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231) · [v1.3.0 release page](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0).
 
 **Conventional commits:** project commits use conventional prefixes.
 **gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#16. A separate final full-history scan and evidence capture are still needed.
-**Pending release:** publish one additional semantic-version release after final changes are recorded in `CHANGELOG.md`.
-
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported “No leaks detected”. Branch protection requires pull requests, one approval, and status checks. Evidence links:
 
 **Branch protection for `main`:**
@@ -154,7 +152,7 @@ The password-policy endpoint is verified live; PostgreSQL server-side password-l
 
 ## 8. Secret management
 
-Secrets are stored in AWS Secrets Manager and delivered to Kubernetes via SSM using the EC2 instance role. On 18 December, I manually rotated `SECRET_KEY`, synchronized the Kubernetes Secret, restarted the app Deployment and verified a 2/2 rollout and healthy readiness. [Manual rotation screenshot](evidence/secret-rotation-result-20261218.png) · [SSM output](evidence/secret-rotation-sync-20261218.txt) · [version metadata](evidence/secret-rotation-versions-20261218.json). The `v1.2.0` change set adds a weekly GitHub Actions rotation workflow using OIDC and the `maintenance` environment; its first scheduled run still needs evidence. No secret values are included.
+Secrets are stored in AWS Secrets Manager and delivered to Kubernetes via SSM using the EC2 instance role. On 18 December, I manually rotated `SECRET_KEY`, synchronized the Kubernetes Secret, restarted the app Deployment and verified a 2/2 rollout and healthy readiness. [Manual rotation screenshot](evidence/secret-rotation-result-20261218.png) · [SSM output](evidence/secret-rotation-sync-20261218.txt) · [version metadata](evidence/secret-rotation-versions-20261218.json). Release `v1.3.0` includes a weekly GitHub Actions rotation workflow using OIDC and the `maintenance` environment. Its first scheduled run has not occurred yet; capture its result after the next scheduled execution. No secret values are included.
 
 ![Manual SECRET_KEY rotation and successful app health check](evidence/secret-rotation-result-20261218.png)
 
@@ -189,9 +187,9 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`,
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.1.0` passed the production deployment. The `v1.2.0` PR adds scheduled secret rotation and a stronger PostgreSQL privilege audit; the tag release has not yet run.
+PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.3.0` passed the production deployment and GitHub Release jobs. The first scheduled secret-rotation run still needs evidence.
 
-[Successful v1.1.0 deployment and release workflow](evidence/github-actions-deploy-v1-1-0.png)
+[Successful v1.3.0 deployment and release workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231)
 
 ## 13. Infrastructure as code
 
@@ -214,18 +212,18 @@ Estimate: [`docs/cost.md`](docs/cost.md) describes two `t3.small` nodes, one `t3
 
 ## 16. Reflection
 
-The hardest issue was tracing application logs into CloudWatch: Kubernetes metadata filtering removed the original log field while the Fluent Bit output still expected it. Removing the incompatible `log_key` setting, restarting the DaemonSet and finding a test `request_id` in Logs Insights verified the fix. The live PostgreSQL owner migration and an isolated PG16 restore are now verified. Remaining work includes completing the `v1.2.0` protected release, capturing its scheduled rotation run, full host-loss recovery, 5xx alert firing/recovery, and safe teardown or fresh deployment evidence.
+The hardest issue was tracing application logs into CloudWatch: Kubernetes metadata filtering removed the original log field while the Fluent Bit output still expected it. Removing the incompatible `log_key` setting, restarting the DaemonSet and finding a test `request_id` in Logs Insights verified the fix. The live PostgreSQL owner migration, isolated PG16 restore, and protected `v1.3.0` release are now verified. Remaining work includes capturing the first scheduled rotation run, full host-loss recovery, 5xx alert firing/recovery, and safe teardown or fresh deployment evidence.
 
 ## Final checklist before submission
 
-- [ ] Merge the `v1.2.0` change through protected `main`, run the tag deployment, and attach release evidence.
+- [x] Merge the release changes through protected `main`, run the `v1.3.0` tag deployment, and publish the GitHub Release. [Workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231) · [Release](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0).
 - [x] Verify current live application `/healthz`, `/readyz`, and `/api/papers` HTTP 200. [Output](evidence/live-health-20261218.txt).
 - [x] Restore a fresh PG16 backup to `restore_validation_20261218`; verify `papers=0` and `restore_probe=1` and confirm app readiness. [Evidence](evidence/restore-success-20261218.png).
 - [x] Verify live DB metadata: app_ro cannot INSERT on papers; evidence also shows app_rw still owns the table and admin is absent. [Audit](evidence/live-postgres-privilege-check-20261218.png). Weak/valid password API results are [captured](evidence/password-policy-check-20261218.png).
 - [x] Verify live ownership/grants and prove app_rw cannot DROP. [Audit](evidence/postgres-role-audit-source-20261218.txt) · [DROP denial](evidence/live-postgres-privilege-audit-20261218.txt).
 - [ ] Configure PostgreSQL-side password-length policy; application endpoint checks are captured above, but database-side enforcement is not configured.
 - [x] Manually rotate `SECRET_KEY`, sync the Kubernetes Secret, verify 2/2 rollout and `/healthz`/`/readyz` 200. [Evidence](evidence/secret-rotation-result-20261218.png).
-- [ ] Capture a successful run of the newly configured weekly rotation workflow after merge.
+- [ ] Capture a successful run of the weekly rotation workflow after its next scheduled execution.
 - [x] Cordon/eviction rescheduling drill captured; the host was not stopped. [Evidence](evidence/node-cordon-reschedule-20261218.png).
 - [x] Run a brief controlled 5xx drill (20 HTTP 500s) and restore the table; the alert did not fire because the burst was shorter than its 5-minute interval. [Evidence](evidence/5xx-drill-summary-20261218.png).
 - [ ] Capture 5xx alert firing/recovery after the full `for` interval, simulate full EC2 host loss/recovery, and capture a blocked security gate. The cordon/eviction drill and brief 5xx burst are complete; see the evidence above.

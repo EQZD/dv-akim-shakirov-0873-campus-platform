@@ -199,10 +199,10 @@ The AWS deploy/release workflow is in
 [`deploy-release.yml`](.github/workflows/deploy-release.yml). It uses GitHub
 OIDC for short-lived AWS credentials and SSM to deploy. Configure the role ARN,
 server ID and protected production environment as described in
-[`docs/cicd-runner.md`](docs/cicd-runner.md). The `v1.1.0` deployment and
-GitHub Release succeeded. The workflow also includes weekly `SECRET_KEY`
-rotation through the `maintenance` environment; capture its first successful
-run after the workflow change is merged.
+[`docs/cicd-runner.md`](docs/cicd-runner.md). The [`v1.3.0` deployment and
+GitHub Release](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0)
+succeeded. The workflow also includes weekly `SECRET_KEY` rotation through the
+`maintenance` environment; evidence of its first scheduled run is still pending.
 
 ## Project documents
 
