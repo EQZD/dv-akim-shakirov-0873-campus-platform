@@ -64,10 +64,10 @@ Evidence: the Kubernetes CronJob uses `35 4 * * *` UTC. On 18 December, a fresh 
 **PRs:** PRs #8 through #17 are merged. Current count: 10; the rubric requirement is met.
 **Releases:** [`v1.0.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.0.0), [`v1.1.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.1.0), and [`v1.3.0`](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0) are published. The `v1.3.0` production deployment and release workflow succeeded on 18 December 2026.
 
-Evidence: [v1.1.0 deployment](evidence/github-actions-deploy-v1-1-0.png) · [successful v1.3.0 workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231) · [v1.3.0 release page](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0).
+Evidence: [v1.1.0 deployment](evidence/github-actions-deploy-v1-1-0.png) · [v1.3.0 workflow screenshot](evidence/github-actions-deploy-v1-3-0.png) · [v1.3.0 release screenshot](evidence/github-release-v1-3-0.png) · [workflow run](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231) · [release page](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0).
 
 **Conventional commits:** project commits use conventional prefixes.
-**gitleaks:** CI scans full history on PRs; passing runs are linked from PRs #10–#16. A separate final full-history scan and evidence capture are still needed.
+**gitleaks:** a local full-history scan on 18 December 2026 scanned 36 commits and found no leaks. [Scan output](evidence/gitleaks-full-history-20261218.txt). CI also runs Gitleaks on pull requests.
 PR #8 checks passed before merge: `test`, `security`, `container`, and `iac` (4/4 successful). The security summary reported “No leaks detected”. Branch protection requires pull requests, one approval, and status checks. Evidence links:
 
 **Branch protection for `main`:**
@@ -106,7 +106,7 @@ SSM verified an assumed-role identity for `dv-akim-shakirov-0873-node-role`; `aw
 
 [EC2 nodes and addresses](evidence/aws-ec2-k3s-nodes.png)
 
-The security-group screenshots show broad outbound rules (`0.0.0.0/0`) on some groups; least-privilege egress has not been established. The external TCP test to `3.79.148.77:5432` returned `TcpTestSucceeded: False` on 14 December 2026. The SSM instance-role check proves the active CLI identity uses an EC2 role; it does not prove the disk has no static keys. [Database security group](evidence/aws-database-security-group.png) · [instance-role identity](evidence/ssm-instance-role-identity.png).
+Live AWS review on 18 December confirmed web and nodes security groups allow all-protocol egress to `0.0.0.0/0`; the database group limits egress to `10.76.0.0/16`. Broad web/nodes egress remains configured and least-privilege egress has not been established. [Live egress inventory](evidence/security-group-egress-review-20261218.json) · [web egress screenshot](evidence/aws-web-security-group-outbound.png) · [node egress screenshot](evidence/aws-security-group-egress-nat.png) · [database egress screenshot](evidence/aws-security-group-egress-database.png). The external TCP test to PostgreSQL returned `TcpTestSucceeded: False` on 14 December 2026. The SSM instance-role check proves the active CLI identity uses an EC2 role; it does not prove the disk has no static keys. [Instance-role identity](evidence/ssm-instance-role-identity.png).
 
 ## 5. Docker and registry
 
@@ -152,7 +152,7 @@ The password-policy endpoint is verified live; PostgreSQL server-side password-l
 
 ## 8. Secret management
 
-Secrets are stored in AWS Secrets Manager and delivered to Kubernetes via SSM using the EC2 instance role. On 18 December, I manually rotated `SECRET_KEY`, synchronized the Kubernetes Secret, restarted the app Deployment and verified a 2/2 rollout and healthy readiness. [Manual rotation screenshot](evidence/secret-rotation-result-20261218.png) · [SSM output](evidence/secret-rotation-sync-20261218.txt) · [version metadata](evidence/secret-rotation-versions-20261218.json). Release `v1.3.0` includes a weekly GitHub Actions rotation workflow using OIDC and the `maintenance` environment. Its first scheduled run has not occurred yet; capture its result after the next scheduled execution. No secret values are included.
+Secrets are stored in AWS Secrets Manager and delivered to Kubernetes via SSM using the EC2 instance role. On 18 December, I manually rotated `SECRET_KEY`, synchronized the Kubernetes Secret, restarted the app Deployment and verified a 2/2 rollout and healthy readiness. [Manual rotation screenshot](evidence/secret-rotation-result-20261218.png) · [SSM output](evidence/secret-rotation-sync-20261218.txt) · [version metadata](evidence/secret-rotation-versions-20261218.json). Release `v1.3.0` includes a weekly GitHub Actions rotation workflow using OIDC and the `maintenance` environment. A manual workflow dispatch exposed a Bash/jq interpolation error before any SSM command was sent; no secret value changed. The fix is in PR #18 and passed CI. [Failed manual-run screenshot](evidence/github-actions-secret-rotation-failure-20261218.png) · [workflow run](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50201204812). After PR merge, rerun manually and capture success; the first scheduled run is also pending.
 
 ![Manual SECRET_KEY rotation and successful app health check](evidence/secret-rotation-result-20261218.png)
 
@@ -165,9 +165,9 @@ Secrets are stored in AWS Secrets Manager and delivered to Kubernetes via SSM us
 | pip-audit | `.github/workflows/ci.yml` runs `pip-audit -r requirements.txt`; a nonzero result fails the job |
 | IaC scan | CI `iac` job passed on PR #8 |
 | Password policy | `.github/workflows/ci.yml` checks weak-password rejection and strong-password acceptance; assertion failure fails the job |
-| Blocked PR and fix | not yet evidenced |
+| Blocked PR and fix | PR #7 IaC scan blocked HIGH KSV-0118; corrected configuration passed all four checks on PR #8 |
 
-The PR #8 Actions screenshot is `evidence/github-pr8-actions.png`. Source workflow `.github/workflows/ci.yml` configures Gitleaks, pip-audit, Trivy image HIGH/CRITICAL, and Terraform/Kubernetes IaC HIGH/CRITICAL scans as blocking steps (`exit-code: 1` for Trivy). It also checks weak-password rejection and strong-password acceptance. The CI screenshot shows successful jobs, but a gate-blocked PR and its subsequent fix still need evidence.
+Source workflow `.github/workflows/ci.yml` configures Gitleaks, pip-audit, Trivy image HIGH/CRITICAL, and Terraform/Kubernetes IaC HIGH/CRITICAL scans as blocking steps (`exit-code: 1` for Trivy). It also checks weak-password rejection and strong-password acceptance. PR #7 was blocked when the IaC scan found HIGH KSV-0118 default pod security contexts; PR #8 corrected the manifests and all required checks passed. [Blocked PR #7 screenshot](evidence/github-actions-blocked-iac-pr7.png) · [Passing PR #8 screenshot](evidence/github-actions-fixed-pr8.png) · [summary](evidence/security-gate-blocked-and-fixed-20261218.txt).
 
 ## 10. Monitoring
 
@@ -181,13 +181,13 @@ Live SSM verification on 14 December 2026 returned `/healthz` HTTP 200 and `/rea
 
 ## 11. Logging
 
-Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`, configured for 30-day retention. After fixing the Fluent Bit `log_key` configuration, Logs Insights found one request by `request_id` `evidence-fixed-20261214-01`. Evidence: `evidence/cloudwatch-logs-insights-request-id.png`. Add a log-group retention screenshot and the actual query/result if not already included in the submitted evidence.
+Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`. A live AWS CLI check on 18 December confirmed 30-day retention; Logs Insights matched the request ID `evidence-fixed-20261214-01` to a `/readyz` request returning 200. [Retention metadata](evidence/cloudwatch-log-group-retention-20261218.json) · [query and result](evidence/cloudwatch-request-id-query-20261218.json) · [Logs Insights screenshot](evidence/cloudwatch-logs-insights-request-id.png).
 
 [CloudWatch Logs Insights request ID query](evidence/cloudwatch-logs-insights-request-id.png)
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.3.0` passed the production deployment and GitHub Release jobs. The first scheduled secret-rotation run still needs evidence.
+PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.3.0` passed the production deployment and GitHub Release jobs. A manual rotation dispatch on 18 December exposed an unescaped jq variable in the workflow and failed before sending a command to EC2; no secret update was made. The escaping fix is in PR #18 and its CI checks passed. After merge, rerun the manual workflow and capture its result. The first cron-triggered run is separately pending the next scheduled execution.
 
 [Successful v1.3.0 deployment and release workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231)
 
@@ -208,11 +208,11 @@ Terraform is in `terraform/` and covers network, VMs, cluster, registry, buckets
 
 ## 15. Cost and teardown
 
-Estimate: [`docs/cost.md`](docs/cost.md) describes two `t3.small` nodes, one `t3.nano` NAT instance, EBS, S3 and CloudWatch. It is a design estimate, not a current calculator quote. Add a current pricing estimate before submission. Teardown: no `terraform destroy` has been run, so there is no teardown proof. Capture destroy output only after saving evidence and intentionally deciding to decommission the environment.
+[`docs/cost.md`](docs/cost.md) estimates the current live stack at $62.14/month baseline list price: three `t3.small` instances, three 8 GiB gp3 volumes and two public IPv4 addresses. It excludes usage-based services, data transfer, CPU-credit surplus, and taxes. A fresh read-only Terraform plan on 18 December still proposes 5 additions, 1 in-place change, and 5 destroys, including replacements of both k3s nodes and NAT; it was not applied because replacing the agent can remove PostgreSQL local-path data. [Plan summary](evidence/terraform-plan-review-20261218.txt). No teardown or from-zero redeployment was performed; do not run destroy against this active stack without a deliberate decommission decision.
 
 ## 16. Reflection
 
-The hardest issue was tracing application logs into CloudWatch: Kubernetes metadata filtering removed the original log field while the Fluent Bit output still expected it. Removing the incompatible `log_key` setting, restarting the DaemonSet and finding a test `request_id` in Logs Insights verified the fix. The live PostgreSQL owner migration, isolated PG16 restore, and protected `v1.3.0` release are now verified. Remaining work includes capturing the first scheduled rotation run, full host-loss recovery, 5xx alert firing/recovery, and safe teardown or fresh deployment evidence.
+The hardest issue was tracing application logs into CloudWatch: Kubernetes metadata filtering removed the original log field while the Fluent Bit output still expected it. Removing the incompatible `log_key` setting, restarting the DaemonSet and finding a test `request_id` in Logs Insights verified the fix. The live PostgreSQL owner migration, isolated PG16 restore, and protected `v1.3.0` release are now verified. Remaining work includes merging and validating the rotation fix, capturing its first scheduled run, PostgreSQL-side password-length enforcement, a full host-loss drill, 5xx alert firing/recovery, and a deliberate teardown or fresh deployment.
 
 ## Final checklist before submission
 
@@ -223,11 +223,12 @@ The hardest issue was tracing application logs into CloudWatch: Kubernetes metad
 - [x] Verify live ownership/grants and prove app_rw cannot DROP. [Audit](evidence/postgres-role-audit-source-20261218.txt) · [DROP denial](evidence/live-postgres-privilege-audit-20261218.txt).
 - [ ] Configure PostgreSQL-side password-length policy; application endpoint checks are captured above, but database-side enforcement is not configured.
 - [x] Manually rotate `SECRET_KEY`, sync the Kubernetes Secret, verify 2/2 rollout and `/healthz`/`/readyz` 200. [Evidence](evidence/secret-rotation-result-20261218.png).
-- [ ] Capture a successful run of the weekly rotation workflow after its next scheduled execution.
+- [ ] Merge PR #18, rerun manual secret rotation successfully, then capture the first weekly scheduled run. The current manual attempt failed before SSM was invoked; no production secret was changed.
 - [x] Cordon/eviction rescheduling drill captured; the host was not stopped. [Evidence](evidence/node-cordon-reschedule-20261218.png).
 - [x] Run a brief controlled 5xx drill (20 HTTP 500s) and restore the table; the alert did not fire because the burst was shorter than its 5-minute interval. [Evidence](evidence/5xx-drill-summary-20261218.png).
-- [ ] Capture 5xx alert firing/recovery after the full `for` interval, simulate full EC2 host loss/recovery, and capture a blocked security gate. The cordon/eviction drill and brief 5xx burst are complete; see the evidence above.
-- [ ] Review broad security-group egress and collect a current full-history gitleaks result.
-- [ ] Capture a current pricing estimate. Review the saved Terraform plan; do not apply its instance replacements. Teardown or redeployment from zero remains outstanding.
+- [ ] Capture 5xx alert firing/recovery after the full `for` interval and simulate full EC2 host loss/recovery. The cordon/eviction drill and brief 5xx burst are complete; see the evidence above.
+- [x] Capture a security gate blocking a PR and the corrected PR passing. [PR #7 blocked](evidence/github-actions-blocked-iac-pr7.png) · [PR #8 fixed](evidence/github-actions-fixed-pr8.png).
+- [x] Review broad security-group egress and collect a current full-history gitleaks result. Broad web/nodes egress remains; see the live inventory and scan evidence above.
+- [x] Capture a current list-price estimate and review a fresh Terraform plan. Do not apply the instance replacements; teardown or redeployment from zero remains outstanding. [Estimate](docs/cost.md) · [plan summary](evidence/terraform-plan-review-20261218.txt).
 - [ ] Export the report to PDF and submit `evidence/` alongside it; the evidence folder is git-ignored. The binary Terraform plan is local-only and should not be submitted.
 - [ ] Keep credentials, secret values, kubeconfig, Terraform state, and private keys out of the submission.
