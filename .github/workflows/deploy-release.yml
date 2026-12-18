@@ -174,11 +174,11 @@ jobs:
           umask 077
           aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "\$secret_id" --query SecretString --output text > "\$workdir/secret.json"
           openssl rand -hex 32 | tr -d '\n' > "\$workdir/new-secret"
-          jq -e --rawfile value "\$workdir/new-secret" '.SECRET_KEY != $value and (.DB_PASSWORD | length) > 0 and (.ADMIN_PASSWORD | length) > 0' "\$workdir/secret.json" >/dev/null
-          jq --rawfile value "\$workdir/new-secret" '.SECRET_KEY = $value' "\$workdir/secret.json" > "\$workdir/updated.json"
+          jq -e --rawfile value "\$workdir/new-secret" '.SECRET_KEY != \$value and (.DB_PASSWORD | length) > 0 and (.ADMIN_PASSWORD | length) > 0' "\$workdir/secret.json" >/dev/null
+          jq --rawfile value "\$workdir/new-secret" '.SECRET_KEY = \$value' "\$workdir/secret.json" > "\$workdir/updated.json"
           aws secretsmanager put-secret-value --region "$AWS_REGION" --secret-id "\$secret_id" --secret-string "file://\$workdir/updated.json" --query VersionId --output text >/dev/null
           kubectl -n "\$namespace" get secret "\$secret_name" -o json > "\$workdir/k8s-secret.json"
-          jq --rawfile value "\$workdir/new-secret" '.data.SECRET_KEY = ($value | @base64) | {apiVersion, kind, metadata: {name: .metadata.name, namespace: .metadata.namespace}, type, data}' "\$workdir/k8s-secret.json" | kubectl apply -f -
+          jq --rawfile value "\$workdir/new-secret" '.data.SECRET_KEY = (\$value | @base64) | {apiVersion, kind, metadata: {name: .metadata.name, namespace: .metadata.namespace}, type, data}' "\$workdir/k8s-secret.json" | kubectl apply -f -
           kubectl -n "\$namespace" rollout restart "deployment/\$deployment"
           kubectl -n "\$namespace" rollout status "deployment/\$deployment" --timeout=180s
           kubectl -n "\$namespace" get deployment "\$deployment" -o json | jq -e '.status.readyReplicas == .spec.replicas and .status.availableReplicas == .spec.replicas' >/dev/null
@@ -218,7 +218,7 @@ jobs:
               *) sleep 5 ;;
             esac
           done
-          echo 'Scheduled secret rotation did not finish within five minutes' >&2
+          echo 'Secret rotation did not finish within five minutes' >&2
           exit 1
 
   create-github-release:
