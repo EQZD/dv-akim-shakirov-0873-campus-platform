@@ -204,9 +204,25 @@ GitHub Release](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/re
 succeeded. The workflow also includes weekly `SECRET_KEY` rotation through the
 `maintenance` environment. A manual dispatch found a Bash/jq escaping bug
 before the SSM command ran; no production secret changed. The fix is in
-[PR #18](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/18),
-and its `test`, `security`, `container`, and `iac` checks passed. Manual
-verification after merge and the first scheduled-run evidence are still pending.
+[PR #18](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/18)
+on branch `docs/update-v1-3-status`. Its latest CI run
+([run 50206027674](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50206027674))
+passed all four jobs: `test`, `security`, `container`, and `iac`. The PR still
+needs review and merge before the rotation fix can be verified in production.
+
+## Remaining project checks
+
+The v1.3.0 release and its production deployment succeeded. These operational
+and submission items are still open; details and evidence are tracked in the
+[project report](REPORT.md):
+
+- Merge PR #18, verify a manual weekly secret rotation, and capture its first
+  scheduled run.
+- Configure and verify PostgreSQL-side password-length enforcement.
+- Complete EC2 host-loss recovery and 5xx alert firing/recovery drills.
+- Perform a deliberate teardown or fresh deployment after reviewing the
+  Terraform plan and data-retention impact.
+- Export the final report as PDF.
 
 ## Project documents
 
