@@ -16,6 +16,7 @@ data:
     REVOKE ALL ON DATABASE campus FROM PUBLIC;
     GRANT CONNECT ON DATABASE campus TO admin, app_rw, app_ro;
     REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    REVOKE CREATE ON SCHEMA public FROM app_rw;
     GRANT USAGE, CREATE ON SCHEMA public TO admin;
     GRANT USAGE ON SCHEMA public TO app_rw, app_ro;
     -- This ConfigMap is reference documentation; PostgreSQL does not execute

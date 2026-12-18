@@ -289,8 +289,9 @@ resource "aws_iam_role" "github_deploy" {
         StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
         StringLike = {
           "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repository}:environment:development",
-            "repo:${var.github_repository}:environment:production"
+            "${var.github_repository_subject}:environment:development",
+            "${var.github_repository_subject}:environment:production",
+            "${var.github_repository_subject}:environment:maintenance"
           ]
         }
       }
@@ -311,7 +312,7 @@ resource "aws_iam_role_policy" "github_deploy" {
       },
       {
         Effect   = "Allow"
-        Action   = ["ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:DescribeRepositories", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"]
+        Action   = ["ecr:BatchCheckLayerAvailability", "ecr:BatchGetImage", "ecr:CompleteLayerUpload", "ecr:DescribeRepositories", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart"]
         Resource = aws_ecr_repository.app.arn
       },
       {

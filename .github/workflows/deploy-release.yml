@@ -5,6 +5,14 @@ on:
     branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      task:
+        description: Run the deployment or rotate SECRET_KEY
+        type: choice
+        options: [deploy, rotate-secret]
+        default: deploy
+  schedule:
+    - cron: "17 3 * * 1"
 
 permissions:
   contents: read
@@ -27,13 +35,14 @@ jobs:
   build-push-deploy:
     runs-on: ubuntu-latest
     environment:
-      name: ${{ startsWith(github.ref, 'refs/tags/') && 'production' || 'development' }}
+      name: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')) && 'maintenance' || (startsWith(github.ref, 'refs/tags/') && 'production' || 'development') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Validate deployment configuration
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         shell: bash
         run: |
           set -euo pipefail
@@ -47,6 +56,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Verify deployment resources
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         shell: bash
         run: |
           set -euo pipefail
@@ -56,7 +66,7 @@ jobs:
             --query 'InstanceInformationList[?PingStatus==`Online`].InstanceId' --output text | grep -Fx "$K3S_SERVER_INSTANCE_ID"
 
       - name: Verify release tag points to main history
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret') && startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           set -euo pipefail
@@ -66,10 +76,12 @@ jobs:
       - uses: docker/setup-buildx-action@v3
 
       - name: Login to ECR
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
       - name: Set image tags
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         id: tags
         shell: bash
         run: |
@@ -88,6 +100,7 @@ jobs:
           echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Build and push immutable images
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -95,6 +108,7 @@ jobs:
           tags: ${{ steps.tags.outputs.tags }}
 
       - name: Deploy through SSM and roll back automatically on failure
+        if: github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
         env:
           IMAGE: ${{ steps.tags.outputs.image }}
           APP_VERSION: ${{ steps.tags.outputs.app_version }}
@@ -141,6 +155,70 @@ jobs:
             esac
           done
           echo "SSM deployment did not finish within five minutes" >&2
+          exit 1
+
+      - name: Rotate application secret and verify deployment
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.task == 'rotate-secret')
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote_command=$(cat <<EOF
+          set -euo pipefail
+          namespace="$NAMESPACE"
+          secret_name="${NAMESPACE}-app-secrets"
+          secret_id="dv-akim-shakirov-0873/database"
+          deployment="$DEPLOYMENT"
+          workdir="\$(mktemp -d)"
+          chmod 700 "\$workdir"
+          trap 'rm -rf "\$workdir"' EXIT
+          umask 077
+          aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "\$secret_id" --query SecretString --output text > "\$workdir/secret.json"
+          openssl rand -hex 32 | tr -d '\n' > "\$workdir/new-secret"
+          jq -e --rawfile value "\$workdir/new-secret" '.SECRET_KEY != $value and (.DB_PASSWORD | length) > 0 and (.ADMIN_PASSWORD | length) > 0' "\$workdir/secret.json" >/dev/null
+          jq --rawfile value "\$workdir/new-secret" '.SECRET_KEY = $value' "\$workdir/secret.json" > "\$workdir/updated.json"
+          aws secretsmanager put-secret-value --region "$AWS_REGION" --secret-id "\$secret_id" --secret-string "file://\$workdir/updated.json" --query VersionId --output text >/dev/null
+          kubectl -n "\$namespace" get secret "\$secret_name" -o json > "\$workdir/k8s-secret.json"
+          jq --rawfile value "\$workdir/new-secret" '.data.SECRET_KEY = ($value | @base64) | {apiVersion, kind, metadata: {name: .metadata.name, namespace: .metadata.namespace}, type, data}' "\$workdir/k8s-secret.json" | kubectl apply -f -
+          kubectl -n "\$namespace" rollout restart "deployment/\$deployment"
+          kubectl -n "\$namespace" rollout status "deployment/\$deployment" --timeout=180s
+          kubectl -n "\$namespace" get deployment "\$deployment" -o json | jq -e '.status.readyReplicas == .spec.replicas and .status.availableReplicas == .spec.replicas' >/dev/null
+          kubectl -n "\$namespace" get pods -l app="\$deployment" -o json | jq -e '[.items[].status.containerStatuses[] | select(.ready == true)] | length == 2' >/dev/null
+          app_pod="\$(kubectl -n "\$namespace" get pods -l app="\$deployment" -o jsonpath='{.items[0].metadata.name}')"
+          kubectl -n "\$namespace" exec "\$app_pod" -- python -c 'import json,urllib.request; r=urllib.request.urlopen("http://127.0.0.1:8000/readyz", timeout=10); d=json.load(r); assert d["ready"] and d["db"] and d["storage"]'
+          aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "\$secret_id" --query VersionId --output text > "\$workdir/current-version"
+          test -s "\$workdir/current-version"
+          echo 'Secret rotation and synchronized deployment completed; no secret values emitted.'
+          EOF
+          )
+          params_file="$(mktemp)"
+          trap 'rm -f "$params_file"' EXIT
+          jq -n --arg command "$remote_command" '{commands: [$command]}' > "$params_file"
+          command_id="$(aws ssm send-command \
+            --region "$AWS_REGION" \
+            --instance-ids "$K3S_SERVER_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --timeout-seconds 600 \
+            --parameters "file://$params_file" \
+            --query Command.CommandId --output text)"
+          for attempt in $(seq 1 60); do
+            status="$(aws ssm get-command-invocation --region "$AWS_REGION" \
+              --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)"
+            case "$status" in
+              Success)
+                aws ssm get-command-invocation --region "$AWS_REGION" \
+                  --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+                  --query StandardOutputContent --output text
+                exit 0 ;;
+              Failed|Cancelled|TimedOut)
+                aws ssm get-command-invocation --region "$AWS_REGION" \
+                  --command-id "$command_id" --instance-id "$K3S_SERVER_INSTANCE_ID" \
+                  --query StandardErrorContent --output text
+                exit 1 ;;
+              *) sleep 5 ;;
+            esac
+          done
+          echo 'Scheduled secret rotation did not finish within five minutes' >&2
           exit 1
 
   create-github-release:

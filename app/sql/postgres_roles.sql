@@ -9,7 +9,7 @@ SET password_encryption = 'scram-sha-256';
 -- Run once for a new cluster. Role passwords are managed and rotated outside
 -- this script; use ALTER ROLE ... PASSWORD through the secret provisioning
 -- process for existing roles.
-CREATE ROLE admin LOGIN CREATEROLE;
+CREATE ROLE admin LOGIN;
 CREATE ROLE app_rw LOGIN CONNECTION LIMIT 50;
 CREATE ROLE app_ro LOGIN CONNECTION LIMIT 10;
 
@@ -29,6 +29,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO app_rw;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO app_rw;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_ro;
 
+-- Explicit ownership for reviewed application objects; never use REASSIGN OWNED
+-- for a runtime role. IF EXISTS also makes this safe before first migration.
+ALTER TABLE IF EXISTS public.papers OWNER TO admin;
+ALTER SEQUENCE IF EXISTS public.papers_id_seq OWNER TO admin;
+REVOKE CREATE ON SCHEMA public FROM app_rw;
+
 -- Objects created later by admin inherit runtime/read-only access.
 ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_rw;
@@ -37,8 +43,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
 ALTER DEFAULT PRIVILEGES FOR ROLE admin IN SCHEMA public
   GRANT SELECT ON TABLES TO app_ro;
 
--- Existing database migration (run as superuser, in campus, after a verified
--- backup): transfer ownership of existing objects, then re-run the grants
--- above. REASSIGN OWNED also transfers objects outside public in this database,
--- so inspect them first. Do not run this on a shared database without review.
--- REASSIGN OWNED BY app_rw TO admin;
+-- Existing database migration: after a verified backup and ownership audit,
+-- this file explicitly transfers only papers and its sequence to admin. Add
+-- other reviewed application objects individually; do not reassign the entire
+-- runtime role.

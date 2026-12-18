@@ -40,10 +40,10 @@ variable "key_name" {
   default = null
 }
 
-variable "github_repository" {
+variable "github_repository_subject" {
   type        = string
-  default     = "EQZD/dv-akim-shakirov-0873-campus-platform"
-  description = "GitHub owner/repository allowed to assume the deployment role through OIDC."
+  default     = "repo:EQZD@68696155/dv-akim-shakirov-0873-campus-platform@1494937900"
+  description = "Immutable GitHub OIDC subject prefix for this owner and repository."
 }
 variable "aws_cli_profile" {
   type        = string
