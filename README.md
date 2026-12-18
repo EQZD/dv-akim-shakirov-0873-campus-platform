@@ -203,9 +203,10 @@ server ID and protected production environment as described in
 GitHub Release](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/releases/tag/v1.3.0)
 succeeded. The workflow also includes weekly `SECRET_KEY` rotation through the
 `maintenance` environment. A manual dispatch found a Bash/jq escaping bug
-before the SSM command ran; no production secret changed. The fix is in PR #18
-and passed CI. Manual verification after merge and the first scheduled-run
-evidence are still pending.
+before the SSM command ran; no production secret changed. The fix is in
+[PR #18](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/18),
+and its `test`, `security`, `container`, and `iac` checks passed. Manual
+verification after merge and the first scheduled-run evidence are still pending.
 
 ## Project documents
 

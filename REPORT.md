@@ -187,7 +187,7 @@ Fluent Bit sends logs to CloudWatch Logs group `/aws/k3s/dv-akim-shakirov-0873`.
 
 ## 12. CI/CD
 
-PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.3.0` passed the production deployment and GitHub Release jobs. A manual rotation dispatch on 18 December exposed an unescaped jq variable in the workflow and failed before sending a command to EC2; no secret update was made. The escaping fix is in PR #18 and its CI checks passed. After merge, rerun the manual workflow and capture its result. The first cron-triggered run is separately pending the next scheduled execution.
+PR CI is implemented in `.github/workflows/ci.yml`. The deploy/release workflow uses GitHub-hosted runners, GitHub OIDC, ECR and SSM. Release `v1.3.0` passed the production deployment and GitHub Release jobs. A manual rotation dispatch on 18 December exposed an unescaped jq variable in the workflow and failed before sending a command to EC2; no secret update was made. The escaping fix is in [PR #18](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/pull/18); its test, security, container and IaC checks all passed. [PR #18 checks screenshot](evidence/github-actions-pr18-checks.png). After merge, rerun the manual workflow and capture its result. The first cron-triggered run is separately pending the next scheduled execution.
 
 [Successful v1.3.0 deployment and release workflow](https://github.com/EQZD/dv-akim-shakirov-0873-campus-platform/actions/runs/50199303231)
 
