@@ -103,23 +103,57 @@ deploy/local/        Prometheus + Grafana config for the local monitoring profil
 ## Production architecture
 
 ```mermaid
-flowchart LR
-  U[Users] --> T[Traefik ingress<br/>public k3s server]
-  T --> A[Conference Papers API<br/>2+ Kubernetes pods]
-  A --> P[(PostgreSQL 16<br/>private agent + PVC)]
-  A --> S[(S3 attachments and backups)]
-  A --> M[Prometheus]
-  M --> G[Grafana]
-  K[Fluent Bit on k3s nodes] --> C[CloudWatch Logs]
-  TF[Terraform] --> AWS[AWS VPC, EC2, ECR, S3, Secrets Manager]
-  CI[GitHub Actions CI] --> E[ECR image]
-  E --> A
+flowchart TB
+    users([Users]) -->|HTTP| ingress
+
+    subgraph aws["AWS · eu-central-1"]
+        subgraph vpc["VPC · public and private subnets"]
+            subgraph public["Public subnet"]
+                server["EC2 · k3s server<br/>Traefik ingress"]
+                nat["EC2 · NAT instance"]
+            end
+            subgraph private["Private subnet"]
+                agent["EC2 · k3s agent"]
+            end
+            server <-->|"k3s cluster traffic"| agent
+            nat -. "outbound access" .-> agent
+
+            subgraph k3s["k3s workloads"]
+                ingress["Traefik Ingress"] --> appsvc["Application Service"]
+                appsvc --> app["Conference Papers API<br/>Deployment · 2 pods · HPA"]
+                app -->|SQL| postgres["PostgreSQL 16<br/>StatefulSet · 10 GiB PVC"]
+                backup["Backup CronJob<br/>daily · 04:35 UTC"] -->|pg_dump| postgres
+                app -->|/metrics| prometheus["Prometheus"]
+                prometheus --> grafana["Grafana"]
+                exporter["PostgreSQL exporter"] -->|"database metrics"| prometheus
+                fluentbit["Fluent Bit DaemonSet"] -->|"container logs"| cloudwatch[("CloudWatch Logs")]
+            end
+            server --> ingress
+            agent --- postgres
+            agent --- app
+        end
+        ecr[("Amazon ECR")]
+        s3[("Amazon S3 · attachments and backups")]
+        secrets[("AWS Secrets Manager")]
+        cloudwatch
+        ecr -->|"pull image"| app
+        app -->|"attachments"| s3
+        backup -->|"compressed backups"| s3
+        secrets -. "secret retrieval via node IAM" .-> app
+        secrets -.-> postgres
+    end
+
+    developer["Developer"] --> github["GitHub Actions<br/>CI and release workflow"]
+    github -->|"build and push image"| ecr
+    github -. "deploy via OIDC and SSM" .-> server
+    terraform["Terraform"] -->|"provisions AWS resources"| aws
 ```
 
-The VPC uses `10.76.0.0/16` with public and private subnets. PostgreSQL runs
-inside Kubernetes on a persistent volume and has no public endpoint. Detailed
-decisions are in [four ADRs](docs/adr/); AWS resource details are in
-[`terraform/README.md`](terraform/README.md).
+The VPC uses `10.76.0.0/16`; the k3s server is in the public subnet and the
+agent is in the private subnet. Application and database workloads run on the
+cluster, with PostgreSQL data stored on a persistent volume. Dashed arrows
+show management or secret-delivery paths. See [four ADRs](docs/adr/) and
+[`terraform/README.md`](terraform/README.md) for implementation details.
 
 ## Deploy and operate
 
@@ -165,8 +199,10 @@ The AWS deploy/release workflow is in
 [`deploy-release.yml`](.github/workflows/deploy-release.yml). It uses GitHub
 OIDC for short-lived AWS credentials and SSM to deploy. Configure the role ARN,
 server ID and protected production environment as described in
-[`docs/cicd-runner.md`](docs/cicd-runner.md); the first deploy has not yet
-succeeded.
+[`docs/cicd-runner.md`](docs/cicd-runner.md). The `v1.1.0` deployment and
+GitHub Release succeeded. The workflow also includes weekly `SECRET_KEY`
+rotation through the `maintenance` environment; capture its first successful
+run after the workflow change is merged.
 
 ## Project documents
 
